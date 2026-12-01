@@ -23,7 +23,10 @@ interface Inputs {
 }
 
 export class Context {
-  constructor(private readonly ar?: string, private readonly pl?: string) {
+  constructor(
+    private readonly ar?: string,
+    private readonly pl?: string
+  ) {
     if (!this.ar) {
       this.ar = os.arch().toString()
     }

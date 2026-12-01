@@ -26,7 +26,10 @@ const DOWNLOAD_URL = 'https://github.com/go-gremlins/gremlins/releases/download'
 export class Artifact {
   private version: Version
 
-  constructor(private context: Context, private v?: Version) {
+  constructor(
+    private context: Context,
+    private v?: Version
+  ) {
     if (!v) {
       this.version = new Version(context.getInputs().version)
     } else {
