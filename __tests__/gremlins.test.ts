@@ -15,12 +15,13 @@
  */
 import { exec } from '@actions/exec'
 import { instance, mock, reset, when } from 'ts-mockito'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Artifact } from '../src/artifact'
 import { Context } from '../src/context'
 import { Gremlins } from '../src/gremlins'
 
-jest.mock('@actions/exec')
+vi.mock('@actions/exec')
 
 describe('gremlins', () => {
   const context = mock(Context)

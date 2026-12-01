@@ -15,25 +15,24 @@
  */
 import * as httpm from '@actions/http-client'
 import { TypedResponse } from '@actions/http-client/lib/interfaces'
-import { describe } from '@jest/globals'
 import { anyString, instance, mock, reset, when } from 'ts-mockito'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { Version } from '../src/version'
-
-const FULL_RELEASE_RESPONSE = require('./fixtures/full_releases.json')
-const SINGLE_RELEASE_RESPONSE = require('./fixtures/single_release.json')
+import FULL_RELEASE_RESPONSE from './fixtures/full_releases.json' with { type: 'json' }
+import SINGLE_RELEASE_RESPONSE from './fixtures/single_release.json' with { type: 'json' }
 
 describe('version', () => {
-  let httpClientMock = mock(httpm.HttpClient)
+  const httpClientMock = mock(httpm.HttpClient)
 
   afterEach(() => {
     reset(httpClientMock)
   })
 
-  function response(status: number, result: Object): TypedResponse<any> {
+  function response<T>(status: number, result: T): TypedResponse<T> {
     return {
       statusCode: status,
-      result: result,
+      result,
       headers: {
         'content-type': 'application/json',
       },
@@ -135,7 +134,7 @@ describe('version', () => {
     await expect(version.get()).rejects.toThrow()
   })
 
-  it('throws when specific release is not found', async () => {
+  it('throws when specific release is not found (raw)', async () => {
     const mockedResponse = response(404, [])
     when(httpClientMock.getJson(anyString())).thenResolve(mockedResponse)
 

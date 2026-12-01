@@ -15,16 +15,16 @@
  */
 import { addPath } from '@actions/core'
 import { cacheDir, downloadTool, extractTar, find } from '@actions/tool-cache'
-import { describe } from '@jest/globals'
 import * as path from 'path'
 import { instance, mock, reset, when } from 'ts-mockito'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Artifact } from '../src/artifact'
 import { Context } from '../src/context'
 import { Version } from '../src/version'
 
-jest.mock('@actions/tool-cache')
-jest.mock('@actions/core')
+vi.mock('@actions/tool-cache')
+vi.mock('@actions/core')
 
 const WANT_TOOL_NAME = 'gremlins'
 const WANT_VERSION = '1.2.3'
@@ -37,11 +37,11 @@ const WANT_CACHED_PATH = 'cached'
 describe('artifact', () => {
   const versionMock = mock(Version)
   const context = mock(Context)
-  const mockDownTool = downloadTool as jest.MockedFunction<typeof downloadTool>
-  const mockExtractTar = extractTar as jest.MockedFunction<typeof extractTar>
-  const mockCacheDir = cacheDir as jest.MockedFunction<typeof cacheDir>
-  const mockFind = find as jest.MockedFunction<typeof find>
-  const mockAddPath = addPath as jest.MockedFunction<typeof addPath>
+  const mockDownTool = vi.mocked(downloadTool)
+  const mockExtractTar = vi.mocked(extractTar)
+  const mockCacheDir = vi.mocked(cacheDir)
+  const mockFind = vi.mocked(find)
+  const mockAddPath = vi.mocked(addPath)
 
   beforeEach(() => {
     when(versionMock.getRaw()).thenResolve(WANT_VERSION)
@@ -88,7 +88,7 @@ describe('artifact', () => {
 
     const wantFilename = `gremlins_${WANT_VERSION}_windows_${WANT_ARCH}.tar.gz`
     const wantUrl = `${WANT_ARTIFACT_BASE_URL}/${wantFilename}`
-    const wantExePath = path.join(WANT_CACHED_PATH, WANT_TOOL_NAME + '.exe')
+    const wantExePath = path.join(WANT_CACHED_PATH, `${WANT_TOOL_NAME}.exe`)
 
     expect(await art.getExePath()).toEqual(wantExePath)
     expect(mockDownTool).toHaveBeenCalledTimes(1)
@@ -111,7 +111,7 @@ describe('artifact', () => {
 
     const art = new Artifact(instance(context), instance(versionMock))
 
-    const wantExePath = path.join(WANT_CACHED_PATH, WANT_TOOL_NAME + '.exe')
+    const wantExePath = path.join(WANT_CACHED_PATH, `${WANT_TOOL_NAME}.exe`)
 
     expect(await art.getExePath()).toEqual(wantExePath)
     expect(mockDownTool).toHaveBeenCalledTimes(0)

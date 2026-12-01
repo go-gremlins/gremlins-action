@@ -14,13 +14,13 @@
  *    limitations under the License.
  */
 import { getInput } from '@actions/core'
-import { describe } from '@jest/globals'
+import { describe, expect, it, vi } from 'vitest'
 
 import { Context } from '../src/context'
 
-jest.mock('@actions/core')
+vi.mock('@actions/core')
 
-const mockGetInput = getInput as jest.MockedFunction<typeof getInput>
+const mockGetInput = vi.mocked(getInput)
 
 describe('platform', () => {
   const testCases: Array<{
@@ -68,14 +68,12 @@ describe('platform', () => {
       wantArch: 'arm',
     },
   ]
-  for (const tc of testCases) {
-    it(tc.name, () => {
-      const env = new Context(tc.arch, tc.platform)
+  it.each(testCases)('$name', (tc) => {
+    const env = new Context(tc.arch, tc.platform)
 
-      expect(env.platform()).toEqual(tc.wantPlatform)
-      expect(env.arch()).toEqual(tc.wantArch)
-    })
-  }
+    expect(env.platform()).toEqual(tc.wantPlatform)
+    expect(env.arch()).toEqual(tc.wantArch)
+  })
 
   it('returns the correct inputs', () => {
     mockGetInput.mockReturnValue('test')

@@ -20,7 +20,10 @@ import { Artifact } from './artifact'
 import { Context } from './context'
 
 export class Gremlins {
-  constructor(private ctx: Context, private artifact: Artifact) {}
+  constructor(
+    private ctx: Context,
+    private artifact: Artifact
+  ) {}
 
   async run(): Promise<number> {
     const bin = await this.artifact.getExePath()
