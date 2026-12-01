@@ -41,7 +41,7 @@ describe('gremlins', () => {
 
     await gremlins.run()
 
-    expect(exec).toHaveBeenCalledWith('path/to/go', ['unleash'], {})
+    expect(exec).toHaveBeenCalledWith('"path/to/go" unleash', [], {})
   })
 
   it('runs gremlins unleash with args', async () => {
@@ -56,9 +56,10 @@ describe('gremlins', () => {
 
     await gremlins.run()
 
+    // exec parses the command line, so quoted args keep their spaces.
     expect(exec).toHaveBeenCalledWith(
-      'path/to/go',
-      ['unleash', '--tags="tag1,tag2"', '--silent'],
+      '"path/to/go" unleash --tags="tag1,tag2" --silent',
+      [],
       {}
     )
   })
@@ -75,7 +76,7 @@ describe('gremlins', () => {
 
     await gremlins.run()
 
-    expect(exec).toHaveBeenCalledWith('path/to/go', ['unleash'], {
+    expect(exec).toHaveBeenCalledWith('"path/to/go" unleash', [], {
       cwd: 'test/dir',
     })
   })
