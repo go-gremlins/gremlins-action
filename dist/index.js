@@ -35668,8 +35668,17 @@ function _unique(values) {
 
 
 
+
 const RELEASES_URL = `https://api.github.com/repos/go-gremlins/gremlins/releases`;
 const USER_AGENT = 'gremlins-action';
+/**
+ * Creates a client for the GitHub API. An empty token sends anonymous
+ * requests, which are subject to a much lower rate limit.
+ */
+function githubClient(token) {
+    const handlers = token ? [new auth_BearerCredentialHandler(token)] : [];
+    return new lib_HttpClient(USER_AGENT, handlers);
+}
 class Version {
     wantVer;
     client;
@@ -35767,7 +35776,8 @@ class Artifact {
         this.context = context;
         this.v = v;
         if (!v) {
-            this.version = new Version(context.getInputs().version);
+            const { version, token } = context.getInputs();
+            this.version = new Version(version, githubClient(token));
         }
         else {
             this.version = v;
@@ -35869,10 +35879,11 @@ class Context {
         const version = getInput('version');
         const args = getInput('args');
         const workdir = getInput('workdir');
+        const token = getInput('token');
         core_debug(`Received version ${version}.`);
         core_debug(`Received flags ${args}.`);
         core_debug(`Received workdir ${workdir}`);
-        return { version, args, workdir };
+        return { version, args, workdir, token };
     }
 }
 

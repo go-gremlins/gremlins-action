@@ -15,6 +15,7 @@
  */
 import * as core from '@actions/core'
 import * as httpm from '@actions/http-client'
+import { BearerCredentialHandler } from '@actions/http-client/lib/auth'
 import * as semver from 'semver'
 
 const RELEASES_URL = `https://api.github.com/repos/go-gremlins/gremlins/releases`
@@ -22,6 +23,16 @@ const USER_AGENT = 'gremlins-action'
 
 interface GitHubRelease {
   tag_name: string
+}
+
+/**
+ * Creates a client for the GitHub API. An empty token sends anonymous
+ * requests, which are subject to a much lower rate limit.
+ */
+export function githubClient(token: string): httpm.HttpClient {
+  const handlers = token ? [new BearerCredentialHandler(token)] : []
+
+  return new httpm.HttpClient(USER_AGENT, handlers)
 }
 
 export class Version {

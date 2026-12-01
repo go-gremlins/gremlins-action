@@ -49,6 +49,7 @@ describe('gremlins', () => {
       workdir: undefined,
       args: '--tags="tag1,tag2" --silent',
       version: '1.2.3',
+      token: '',
     })
 
     const gremlins = new Gremlins(instance(context), instance(artifact))
@@ -67,6 +68,7 @@ describe('gremlins', () => {
       workdir: 'test/dir',
       args: undefined,
       version: '1.2.3',
+      token: '',
     })
 
     const gremlins = new Gremlins(instance(context), instance(artifact))
