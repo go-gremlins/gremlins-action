@@ -14,6 +14,7 @@
  *    limitations under the License.
  */
 import { addPath } from '@actions/core'
+import { HttpClient } from '@actions/http-client'
 import { cacheDir, downloadTool, extractTar, find } from '@actions/tool-cache'
 import * as path from 'path'
 import { instance, mock, reset, when } from 'ts-mockito'
@@ -21,11 +22,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Artifact } from '../src/artifact'
 import { Context } from '../src/context'
-import { Version } from '../src/version'
+import { Version, githubClient } from '../src/version'
 
 vi.mock('@actions/tool-cache')
 vi.mock('@actions/core')
+vi.mock('../src/version', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/version')>()),
+  githubClient: vi.fn(),
+}))
 
+const RELEASES_URL =
+  'https://api.github.com/repos/go-gremlins/gremlins/releases'
 const WANT_TOOL_NAME = 'gremlins'
 const WANT_VERSION = '1.2.3'
 const WANT_ARCH = 'amd64'
@@ -133,5 +140,29 @@ describe('artifact', () => {
     expect(mockExtractTar).toHaveBeenCalledTimes(0)
     expect(mockCacheDir).toHaveBeenCalledTimes(0)
     expect(mockAddPath).toHaveBeenCalledWith(WANT_CACHED_PATH)
+  })
+
+  it('queries releases with the token from the inputs', async () => {
+    const httpClient = mock(HttpClient)
+    when(
+      httpClient.getJson(`${RELEASES_URL}/tags/v${WANT_VERSION}`)
+    ).thenResolve({
+      statusCode: 200,
+      result: { tag_name: `v${WANT_VERSION}` },
+      headers: {},
+    })
+    vi.mocked(githubClient).mockReturnValue(instance(httpClient))
+    when(context.getInputs()).thenReturn({
+      version: `v${WANT_VERSION}`,
+      token: 'secret',
+      args: undefined,
+      workdir: undefined,
+    })
+    when(context.platform()).thenReturn('linux')
+
+    const art = new Artifact(instance(context))
+
+    await art.getExePath()
+    expect(githubClient).toHaveBeenCalledWith('secret')
   })
 })

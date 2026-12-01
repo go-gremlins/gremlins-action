@@ -18,7 +18,7 @@ import { cacheDir, downloadTool, extractTar, find } from '@actions/tool-cache'
 import * as path from 'path'
 
 import { Context } from './context'
-import { Version } from './version'
+import { Version, githubClient } from './version'
 
 const TOOL_NAME = 'gremlins'
 const DOWNLOAD_URL = 'https://github.com/go-gremlins/gremlins/releases/download'
@@ -31,7 +31,8 @@ export class Artifact {
     private v?: Version
   ) {
     if (!v) {
-      this.version = new Version(context.getInputs().version)
+      const { version, token } = context.getInputs()
+      this.version = new Version(version, githubClient(token))
     } else {
       this.version = v
     }

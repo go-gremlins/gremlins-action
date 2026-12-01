@@ -15,10 +15,11 @@
  */
 import * as httpm from '@actions/http-client'
 import { TypedResponse } from '@actions/http-client/lib/interfaces'
+import * as http from 'http'
 import { anyString, instance, mock, reset, when } from 'ts-mockito'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { Version } from '../src/version'
+import { Version, githubClient } from '../src/version'
 import FULL_RELEASE_RESPONSE from './fixtures/full_releases.json' with { type: 'json' }
 import SINGLE_RELEASE_RESPONSE from './fixtures/single_release.json' with { type: 'json' }
 
@@ -159,5 +160,17 @@ describe('version', () => {
     const version = new Version('latest', instance(httpClientMock))
 
     await expect(version.get()).rejects.toThrow()
+  })
+
+  it('authenticates requests when a token is given', () => {
+    const options: http.RequestOptions = { headers: {} }
+
+    for (const h of githubClient('secret').handlers) h.prepareRequest(options)
+
+    expect(options.headers).toEqual({ Authorization: 'Bearer secret' })
+  })
+
+  it('sends anonymous requests when no token is given', () => {
+    expect(githubClient('').handlers).toEqual([])
   })
 })
