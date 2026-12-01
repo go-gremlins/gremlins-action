@@ -45,3 +45,19 @@ jobs:
 >
 > **²** Used to look up Gremlins releases. Authenticated requests avoid the low
 > rate limit GitHub applies to anonymous API calls.
+
+## Failing the build
+
+By default the action fails only if Gremlins itself errors out. To fail the
+job when mutation testing results are too low, pass Gremlins' thresholds in
+`args`:
+
+```yaml
+    - uses: go-gremlins/gremlins-action@v2
+      with:
+        args: --threshold-efficacy 80 --threshold-mcover 70
+```
+
+Gremlins exits with an error when test efficacy or mutant coverage (in
+percent) is below the given value. See the
+[Gremlins documentation](https://gremlins.dev) for all options.
