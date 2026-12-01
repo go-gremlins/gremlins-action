@@ -35916,18 +35916,13 @@ class Gremlins {
         const bin = await this.artifact.getExePath();
         const inputs = this.ctx.getInputs();
         const execOptions = {};
-        const args = ['unleash'];
-        if (inputs?.args && inputs?.args !== '') {
-            const split = inputs?.args.split(' ');
-            for (const arg of split) {
-                args.push(arg);
-            }
-        }
+        // exec splits the command line itself, honouring double quotes.
+        const commandLine = `"${bin}" unleash ${inputs?.args ?? ''}`.trim();
         if (inputs?.workdir && inputs?.workdir !== '.') {
             info(`Using ${inputs?.workdir} as working directory`);
             execOptions.cwd = inputs?.workdir;
         }
-        return await exec_exec(bin, args, execOptions);
+        return await exec_exec(commandLine, [], execOptions);
     }
 }
 

@@ -30,19 +30,14 @@ export class Gremlins {
     const inputs = this.ctx.getInputs()
 
     const execOptions: ExecOptions = {}
-    const args: string[] = ['unleash']
+    // exec splits the command line itself, honouring double quotes.
+    const commandLine = `"${bin}" unleash ${inputs?.args ?? ''}`.trim()
 
-    if (inputs?.args && inputs?.args !== '') {
-      const split = inputs?.args.split(' ')
-      for (const arg of split) {
-        args.push(arg)
-      }
-    }
     if (inputs?.workdir && inputs?.workdir !== '.') {
       core.info(`Using ${inputs?.workdir} as working directory`)
       execOptions.cwd = inputs?.workdir
     }
 
-    return await exec(bin, args, execOptions)
+    return await exec(commandLine, [], execOptions)
   }
 }
