@@ -1,8 +1,8 @@
 name: 'Run gremlins unleash'
-description: 'Official Version Action for Gremlins'
+description: 'Run Gremlins mutation testing on a Go module'
 author: 'gremlins'
 inputs:
-  version: # change this
+  version:
     required: false
     description: 'The version of Gremlins to use'
     default: 'latest'
