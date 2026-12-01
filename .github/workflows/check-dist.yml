@@ -1,0 +1,27 @@
+# The action runs the committed dist/ bundle, not src/: fail if they diverge.
+name: check-dist
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  check-dist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run package
+      - name: Compare dist/ with the committed bundle
+        run: |
+          if [ -n "$(git status --porcelain dist/)" ]; then
+            echo "::error::dist/ is out of date. Run 'npm run package' and commit the result."
+            git diff --stat dist/
+            exit 1
+          fi
