@@ -5,8 +5,8 @@ for [Gremlins](https://github.com/go-gremlins/gremlins).
 
 [![GitHub release (latest by semver)](https://img.shields.io/github/v/release/go-gremlins/gremlins-action?logo=github)](https://github.com/go-gremlins/gremlins-action/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/go-gremlins/gremlins-action/test.yml?branch=main&logo=github)](https://github.com/go-gremlins/gremlins-action/actions/workflows/test.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/go-gremlins/gremlins-action/badge)](https://scorecard.dev/viewer/?uri=github.com/go-gremlins/gremlins-action)
 [![Codecov](https://img.shields.io/codecov/c/github/go-gremlins/gremlins-action?logo=codecov)](https://codecov.io/gh/go-gremlins/gremlins-action)
-[![Codacy grade](https://img.shields.io/codacy/grade/1da2ebb82033477298c56cf11ce3f716?logo=codacy)](https://www.codacy.com/gh/go-gremlins/gremlins-action/dashboard?utm_source=github.com&utm_medium=referral&utm_content=go-gremlins/gremlins-action&utm_campaign=Badge_Grade)
 
 ## Example usage
 
