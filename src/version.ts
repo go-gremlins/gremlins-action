@@ -35,6 +35,11 @@ export function githubClient(token: string): httpm.HttpClient {
   return new httpm.HttpClient(USER_AGENT, handlers)
 }
 
+/** Returns the `rel="next"` URL of a GitHub `Link` header, if any. */
+function nextPageUrl(link: string | undefined): string | undefined {
+  return link?.match(/<([^>]+)>;\s*rel="next"/)?.[1]
+}
+
 export class Version {
   private readonly version: Promise<string>
   private readonly httpClient: httpm.HttpClient
@@ -86,16 +91,11 @@ export class Version {
   }
 
   private async resolveVersion(version: string): Promise<string> {
-    const allTags = await this.getAllTags()
     if (version === 'latest' || version === '') {
-      const v = semver.maxSatisfying(allTags, '')
-      if (!v) {
-        throw Error('Impossible to find latest release.')
-      }
-
-      return v
+      return await this.getLatestTag()
     }
 
+    const allTags = await this.getAllTags()
     const v = semver.maxSatisfying(allTags, version)
     if (!v) {
       throw Error(`Impossible to find version ${version}`)
@@ -104,12 +104,31 @@ export class Version {
     return v
   }
 
-  private async getAllTags(): Promise<string[]> {
-    const res = await this.httpClient.getJson<GitHubRelease[]>(RELEASES_URL)
+  private async getLatestTag(): Promise<string> {
+    const url = `${RELEASES_URL}/latest`
+    const res = await this.httpClient.getJson<GitHubRelease>(url)
     if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
       throw Error('Cannot find Gremlins releases.')
     }
+    if (!semver.valid(res.result.tag_name)) {
+      throw Error('Impossible to find latest release.')
+    }
 
-    return res.result.map((value) => value.tag_name)
+    return res.result.tag_name
+  }
+
+  private async getAllTags(): Promise<string[]> {
+    const tags: string[] = []
+    let url: string | undefined = `${RELEASES_URL}?per_page=100`
+    while (url) {
+      const res = await this.httpClient.getJson<GitHubRelease[]>(url)
+      if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
+        throw Error('Cannot find Gremlins releases.')
+      }
+      tags.push(...res.result.map((value) => value.tag_name))
+      url = nextPageUrl(res.headers.link as string | undefined)
+    }
+
+    return tags
   }
 }
