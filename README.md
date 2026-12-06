@@ -32,6 +32,14 @@ jobs:
           workdir: test/dir
 ```
 
+To pin the action to an exact commit, as some organizations require, use the
+release's commit SHA and keep the version in a comment so Dependabot can
+update it:
+
+```yaml
+      - uses: go-gremlins/gremlins-action@9b296c3e06c03adbf216c63ebdcdbb6e78aa94e6 # v2.0.1
+```
+
 ## Customization
 
 | Name           | Type     | Default        | Description                   |
