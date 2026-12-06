@@ -15,7 +15,13 @@ updates:
       time: "06:00"
       timezone: "Europe/Paris"
     groups:
+      # Majors arrive as their own PRs, so one that breaks can't hold up the rest.
       dev-dependencies:
         dependency-type: "development"
+        update-types: [ "minor", "patch" ]
+    ignore:
+      # The action runs on node24 (action.yaml), so the types stay on 24.
+      - dependency-name: "@types/node"
+        update-types: [ "version-update:semver-major" ]
     labels:
       - "dependencies"
