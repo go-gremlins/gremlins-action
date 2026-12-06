@@ -35,6 +35,11 @@ export function githubClient(token: string): httpm.HttpClient {
   return new httpm.HttpClient(USER_AGENT, handlers)
 }
 
+/** Returns the `rel="next"` URL of a GitHub `Link` header, if any. */
+function nextPageUrl(link: string | undefined): string | undefined {
+  return link?.match(/<([^>]+)>;\s*rel="next"/)?.[1]
+}
+
 export class Version {
   private readonly version: Promise<string>
   private readonly httpClient: httpm.HttpClient
@@ -113,11 +118,17 @@ export class Version {
   }
 
   private async getAllTags(): Promise<string[]> {
-    const res = await this.httpClient.getJson<GitHubRelease[]>(RELEASES_URL)
-    if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
-      throw Error('Cannot find Gremlins releases.')
+    const tags: string[] = []
+    let url: string | undefined = `${RELEASES_URL}?per_page=100`
+    while (url) {
+      const res = await this.httpClient.getJson<GitHubRelease[]>(url)
+      if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
+        throw Error('Cannot find Gremlins releases.')
+      }
+      tags.push(...res.result.map((value) => value.tag_name))
+      url = nextPageUrl(res.headers.link as string | undefined)
     }
 
-    return res.result.map((value) => value.tag_name)
+    return tags
   }
 }

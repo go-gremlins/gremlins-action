@@ -41,6 +41,45 @@ describe('version', () => {
     }
   }
 
+  function page<T>(result: T, link?: string): TypedResponse<T> {
+    const r = response(200, result)
+    return link ? { ...r, headers: { ...r.headers, link } } : r
+  }
+
+  it('resolves a range against releases on later pages', async () => {
+    const page2 = `${RELEASES}?per_page=100&page=2`
+    when(httpClientMock.getJson(`${RELEASES}?per_page=100`)).thenResolve(
+      page(
+        [{ tag_name: 'v0.7.0' }],
+        `<${page2}>; rel="next", <${page2}>; rel="last"`
+      )
+    )
+    when(httpClientMock.getJson(page2)).thenResolve(
+      page(
+        [{ tag_name: 'v0.2.2' }],
+        `<${RELEASES}?per_page=100&page=1>; rel="prev"`
+      )
+    )
+
+    const version = new Version('~0.2', instance(httpClientMock))
+
+    expect(await version.get()).toEqual('v0.2.2')
+  })
+
+  it('throws when a later page of releases fails', async () => {
+    const page2 = `${RELEASES}?per_page=100&page=2`
+    when(httpClientMock.getJson(`${RELEASES}?per_page=100`)).thenResolve(
+      page([{ tag_name: 'v0.7.0' }], `<${page2}>; rel="next"`)
+    )
+    when(httpClientMock.getJson(page2)).thenResolve(response(500, []))
+
+    const version = new Version('~0.7', instance(httpClientMock))
+
+    await expect(version.get()).rejects.toThrow(
+      'Cannot find Gremlins releases.'
+    )
+  })
+
   it('returns latest release', async () => {
     when(httpClientMock.getJson(`${RELEASES}/latest`)).thenResolve(
       response(200, SINGLE_RELEASE_RESPONSE)
@@ -79,11 +118,9 @@ describe('version', () => {
 
   it('returns max satisfying release, when range is specified', async () => {
     const mockedResponse = response(200, FULL_RELEASE_RESPONSE)
-    when(
-      httpClientMock.getJson(
-        'https://api.github.com/repos/go-gremlins/gremlins/releases'
-      )
-    ).thenResolve(mockedResponse)
+    when(httpClientMock.getJson(`${RELEASES}?per_page=100`)).thenResolve(
+      mockedResponse
+    )
 
     const version = new Version('~2.3', instance(httpClientMock))
     const release = await version.get()
@@ -109,11 +146,9 @@ describe('version', () => {
 
   it('throws when range cannot be satisfied', async () => {
     const mockedResponse = response(200, FULL_RELEASE_RESPONSE)
-    when(
-      httpClientMock.getJson(
-        'https://api.github.com/repos/go-gremlins/gremlins/releases'
-      )
-    ).thenResolve(mockedResponse)
+    when(httpClientMock.getJson(`${RELEASES}?per_page=100`)).thenResolve(
+      mockedResponse
+    )
 
     const version = new Version('~100', instance(httpClientMock))
 

@@ -35679,6 +35679,10 @@ function githubClient(token) {
     const handlers = token ? [new auth_BearerCredentialHandler(token)] : [];
     return new lib_HttpClient(USER_AGENT, handlers);
 }
+/** Returns the `rel="next"` URL of a GitHub `Link` header, if any. */
+function nextPageUrl(link) {
+    return link?.match(/<([^>]+)>;\s*rel="next"/)?.[1];
+}
 class Version {
     wantVer;
     client;
@@ -35723,26 +35727,39 @@ class Version {
         return res?.result?.tag_name;
     }
     async resolveVersion(version) {
-        const allTags = await this.getAllTags();
         if (version === 'latest' || version === '') {
-            const v = node_modules_semver.maxSatisfying(allTags, '');
-            if (!v) {
-                throw Error('Impossible to find latest release.');
-            }
-            return v;
+            return await this.getLatestTag();
         }
+        const allTags = await this.getAllTags();
         const v = node_modules_semver.maxSatisfying(allTags, version);
         if (!v) {
             throw Error(`Impossible to find version ${version}`);
         }
         return v;
     }
-    async getAllTags() {
-        const res = await this.httpClient.getJson(RELEASES_URL);
+    async getLatestTag() {
+        const url = `${RELEASES_URL}/latest`;
+        const res = await this.httpClient.getJson(url);
         if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
             throw Error('Cannot find Gremlins releases.');
         }
-        return res.result.map((value) => value.tag_name);
+        if (!node_modules_semver.valid(res.result.tag_name)) {
+            throw Error('Impossible to find latest release.');
+        }
+        return res.result.tag_name;
+    }
+    async getAllTags() {
+        const tags = [];
+        let url = `${RELEASES_URL}?per_page=100`;
+        while (url) {
+            const res = await this.httpClient.getJson(url);
+            if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
+                throw Error('Cannot find Gremlins releases.');
+            }
+            tags.push(...res.result.map((value) => value.tag_name));
+            url = nextPageUrl(res.headers.link);
+        }
+        return tags;
     }
 }
 
