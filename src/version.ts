@@ -86,22 +86,30 @@ export class Version {
   }
 
   private async resolveVersion(version: string): Promise<string> {
-    const allTags = await this.getAllTags()
     if (version === 'latest' || version === '') {
-      const v = semver.maxSatisfying(allTags, '')
-      if (!v) {
-        throw Error('Impossible to find latest release.')
-      }
-
-      return v
+      return await this.getLatestTag()
     }
 
+    const allTags = await this.getAllTags()
     const v = semver.maxSatisfying(allTags, version)
     if (!v) {
       throw Error(`Impossible to find version ${version}`)
     }
 
     return v
+  }
+
+  private async getLatestTag(): Promise<string> {
+    const url = `${RELEASES_URL}/latest`
+    const res = await this.httpClient.getJson<GitHubRelease>(url)
+    if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
+      throw Error('Cannot find Gremlins releases.')
+    }
+    if (!semver.valid(res.result.tag_name)) {
+      throw Error('Impossible to find latest release.')
+    }
+
+    return res.result.tag_name
   }
 
   private async getAllTags(): Promise<string[]> {
