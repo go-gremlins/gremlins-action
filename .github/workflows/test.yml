@@ -45,3 +45,50 @@ jobs:
           version: latest
           args: --tags="tag1,tag2"
           workdir: test
+  versions: # pinned versions and ranges resolve to the right release
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: v0.7.0, expect: 0.7.0 }
+          - { version: 0.7.0, expect: 0.7.0 }
+          - { version: '~0.6', expect: '0.6.' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'test/go.mod'
+      - uses: ./
+        with:
+          version: ${{ matrix.version }}
+          workdir: test
+      - name: Check the resolved version
+        env:
+          EXPECT: ${{ matrix.expect }}
+        run: gremlins --version | tee /dev/stderr | grep -F "$EXPECT"
+  threshold-failure: # an unreachable threshold fails the step
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'test/go.mod'
+      # 100 is unreachable: the a > b -> a >= b mutant survives the test module.
+      - id: unleash
+        uses: ./
+        continue-on-error: true
+        with:
+          version: latest
+          args: --threshold-efficacy 100
+          workdir: test
+      - name: Check Gremlins ran and failed the step
+        env:
+          OUTCOME: ${{ steps.unleash.outcome }}
+        run: |
+          gremlins --version
+          test "$OUTCOME" = failure
