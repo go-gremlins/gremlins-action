@@ -40,6 +40,9 @@ update it:
       - uses: go-gremlins/gremlins-action@9b296c3e06c03adbf216c63ebdcdbb6e78aa94e6 # v2.0.1
 ```
 
+The action verifies every Gremlins archive it downloads against the
+release's `checksums.txt` and fails the step if the SHA-256 does not match.
+
 ## Customization
 
 | Name           | Type     | Default        | Description                   |
