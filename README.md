@@ -52,8 +52,8 @@ release's `checksums.txt` and fails the step if the SHA-256 does not match.
 | `workdir`      | `string` | `.`            | Working dir, relative to root |
 | `token`**²**   | `string` | `github.token` | Token for the GitHub API      |
 
-> **¹** Can be `latest`, a fixed version like `v0.1.2` or a semver range like
-> `~0.2`, which resolves to the newest matching release (e.g. `v0.2.2`).
+> **¹** Can be `latest`, a fixed version like `v0.1.2` or `0.1.2`, or a semver
+> range like `~0.2`, which resolves to the newest matching release (e.g. `v0.2.2`).
 >
 > **²** Used to look up Gremlins releases. Authenticated requests avoid the low
 > rate limit GitHub applies to anonymous API calls.

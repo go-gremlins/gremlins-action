@@ -116,6 +116,16 @@ describe('version', () => {
     expect(release).toEqual('v2.3.4')
   })
 
+  it('returns specific release when the version has no leading v', async () => {
+    when(httpClientMock.getJson(`${RELEASES}/tags/v2.3.4`)).thenResolve(
+      response(200, SINGLE_RELEASE_RESPONSE)
+    )
+
+    const version = new Version('2.3.4', instance(httpClientMock))
+
+    expect(await version.get()).toEqual('v2.3.4')
+  })
+
   it('returns max satisfying release, when range is specified', async () => {
     const mockedResponse = response(200, FULL_RELEASE_RESPONSE)
     when(httpClientMock.getJson(`${RELEASES}?per_page=100`)).thenResolve(
