@@ -58,9 +58,36 @@ release's `checksums.txt` and fails the step if the SHA-256 does not match.
 > **²** Used to look up Gremlins releases. Authenticated requests avoid the low
 > rate limit GitHub applies to anonymous API calls.
 
+## Pull requests
+
+To mutate only the code a pull request changes, pass Gremlins' `--diff` the
+base branch. Check out the full history, so the base branch is there to diff
+against:
+
+```yaml
+name: gremlins
+
+on:
+  pull_request:
+
+jobs:
+  gremlins:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - uses: go-gremlins/gremlins-action@v2
+        with:
+          args: --diff "origin/${{ github.base_ref }}"
+```
+
 ## Failing the build
 
-By default the action fails only if Gremlins itself errors out. To fail the
+The step fails whenever Gremlins exits with a non-zero code. To fail the
 job when mutation testing results are too low, pass Gremlins' thresholds in
 `args`:
 
@@ -71,5 +98,22 @@ job when mutation testing results are too low, pass Gremlins' thresholds in
 ```
 
 Gremlins exits with an error when test efficacy or mutant coverage (in
-percent) is below the given value. See the
-[Gremlins documentation](https://gremlins.dev) for all options.
+percent) is below the given value.
+
+Timed out and errored mutants count toward neither, so a run can pass
+with mutants the tests never judged. To fail on them too, use `--fail-on`
+(Gremlins v0.8.0 or later):
+
+```yaml
+    - uses: go-gremlins/gremlins-action@v2
+      with:
+        args: --fail-on timed-out,errored
+```
+
+The [exit code reference](https://gremlins.dev/latest/usage/commands/unleash/#exit-codes)
+says what each code means.
+
+> **Note:** with `version: latest`, a new Gremlins release can add failure
+> codes (v0.8.0 added 19, when the tests judged no mutant, and 20, when `--diff`
+> matched no file Gremlins walked). Pin a version or a range for stable
+> behavior.
