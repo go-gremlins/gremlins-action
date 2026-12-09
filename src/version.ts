@@ -81,7 +81,8 @@ export class Version {
       return await this.resolveVersion(version)
     }
 
-    const url = `${RELEASES_URL}/tags/${version}`
+    // Gremlins tags carry the v; semver.valid strips it if the user typed it.
+    const url = `${RELEASES_URL}/tags/v${semver.valid(version)}`
     const res = await this.httpClient.getJson<GitHubRelease>(url)
     if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
       throw Error(`Cannot find Gremlins release ${version}`)
