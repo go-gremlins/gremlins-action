@@ -15,6 +15,8 @@
  */
 import * as core from '@actions/core'
 import { cacheDir, downloadTool, extractTar, find } from '@actions/tool-cache'
+import { createHash } from 'crypto'
+import { readFile } from 'fs/promises'
 import * as path from 'path'
 
 import { Context } from './context'
@@ -42,7 +44,7 @@ export class Artifact {
     const release = await this.version.getRaw()
     const platform = this.context.platform()
     const arch = this.context.arch()
-    const url = this.generateUrl(release, arch, platform)
+    const filename = `gremlins_${release}_${platform}_${arch}.tar.gz`
     const cached = find(TOOL_NAME, release, arch)
     if (cached && cached !== '') {
       core.info(`Found in cache @ ${cached}`)
@@ -51,7 +53,10 @@ export class Artifact {
 
       return path.join(cached, this.getToolName(platform))
     }
-    const gremlinsExtractedFolder = await this.extractToFolder(url)
+    const gremlinsExtractedFolder = await this.extractToFolder(
+      release,
+      filename
+    )
     const cachedPath = await cacheDir(
       gremlinsExtractedFolder,
       TOOL_NAME,
@@ -69,19 +74,47 @@ export class Artifact {
     return exePath
   }
 
-  private generateUrl(release: string, arch: string, platform: string): string {
-    const filename = `gremlins_${release}_${platform}_${arch}.tar.gz`
-
-    return `${DOWNLOAD_URL}/v${release}/${filename}`
-  }
-
-  private async extractToFolder(url: string): Promise<string> {
+  private async extractToFolder(
+    release: string,
+    filename: string
+  ): Promise<string> {
+    const baseUrl = `${DOWNLOAD_URL}/v${release}`
+    const url = `${baseUrl}/${filename}`
     const gremlinsPath = await downloadTool(url)
     core.info(`Downloaded from ${url}`)
+    await this.verifyChecksum(
+      gremlinsPath,
+      filename,
+      `${baseUrl}/checksums.txt`
+    )
     const gremlinsExtractedFolder = await extractTar(gremlinsPath)
     core.debug(`Extracted to ${gremlinsExtractedFolder}`)
 
     return gremlinsExtractedFolder
+  }
+
+  private async verifyChecksum(
+    archivePath: string,
+    filename: string,
+    checksumsUrl: string
+  ): Promise<void> {
+    const checksums = await readFile(await downloadTool(checksumsUrl), 'utf8')
+    const expected = checksums
+      .split(/\r?\n/)
+      .map((line) => line.trim().split(/\s+/))
+      .find(([, name]) => name === filename)?.[0]
+    if (!expected) {
+      throw new Error(`${filename} is not listed in checksums.txt`)
+    }
+    const actual = createHash('sha256')
+      .update(await readFile(archivePath))
+      .digest('hex')
+    if (actual !== expected.toLowerCase()) {
+      throw new Error(
+        `checksum mismatch for ${filename}: expected ${expected}, got ${actual}`
+      )
+    }
+    core.info(`Verified ${filename} against checksums.txt`)
   }
 
   private getToolName(platform: string): string {
