@@ -35649,6 +35649,8 @@ function _unique(values) {
     return Array.from(new Set(values));
 }
 //# sourceMappingURL=tool-cache.js.map
+;// CONCATENATED MODULE: external "fs/promises"
+const promises_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("fs/promises");
 ;// CONCATENATED MODULE: ./src/version.ts
 /*
  * Copyright 2022 The Gremlins Authors
@@ -35783,6 +35785,8 @@ class Version {
 
 
 
+
+
 const TOOL_NAME = 'gremlins';
 const DOWNLOAD_URL = 'https://github.com/go-gremlins/gremlins/releases/download';
 class Artifact {
@@ -35804,7 +35808,7 @@ class Artifact {
         const release = await this.version.getRaw();
         const platform = this.context.platform();
         const arch = this.context.arch();
-        const url = this.generateUrl(release, arch, platform);
+        const filename = `gremlins_${release}_${platform}_${arch}.tar.gz`;
         const cached = find(TOOL_NAME, release, arch);
         if (cached && cached !== '') {
             info(`Found in cache @ ${cached}`);
@@ -35812,7 +35816,7 @@ class Artifact {
             info('Added gremlins to the path');
             return external_path_namespaceObject.join(cached, this.getToolName(platform));
         }
-        const gremlinsExtractedFolder = await this.extractToFolder(url);
+        const gremlinsExtractedFolder = await this.extractToFolder(release, filename);
         const cachedPath = await cacheDir(gremlinsExtractedFolder, TOOL_NAME, release, arch);
         info('Added gremlins to the cache');
         const exePath = external_path_namespaceObject.join(cachedPath, this.getToolName(platform));
@@ -35821,16 +35825,32 @@ class Artifact {
         info(`Successfully setup Gremlins version ${release}`);
         return exePath;
     }
-    generateUrl(release, arch, platform) {
-        const filename = `gremlins_${release}_${platform}_${arch}.tar.gz`;
-        return `${DOWNLOAD_URL}/v${release}/${filename}`;
-    }
-    async extractToFolder(url) {
+    async extractToFolder(release, filename) {
+        const baseUrl = `${DOWNLOAD_URL}/v${release}`;
+        const url = `${baseUrl}/${filename}`;
         const gremlinsPath = await downloadTool(url);
         info(`Downloaded from ${url}`);
+        await this.verifyChecksum(gremlinsPath, filename, `${baseUrl}/checksums.txt`);
         const gremlinsExtractedFolder = await extractTar(gremlinsPath);
         core_debug(`Extracted to ${gremlinsExtractedFolder}`);
         return gremlinsExtractedFolder;
+    }
+    async verifyChecksum(archivePath, filename, checksumsUrl) {
+        const checksums = await (0,promises_namespaceObject.readFile)(await downloadTool(checksumsUrl), 'utf8');
+        const expected = checksums
+            .split(/\r?\n/)
+            .map((line) => line.trim().split(/\s+/))
+            .find(([, name]) => name === filename)?.[0];
+        if (!expected) {
+            throw new Error(`${filename} is not listed in checksums.txt`);
+        }
+        const actual = (0,external_crypto_namespaceObject.createHash)('sha256')
+            .update(await (0,promises_namespaceObject.readFile)(archivePath))
+            .digest('hex');
+        if (actual !== expected.toLowerCase()) {
+            throw new Error(`checksum mismatch for ${filename}: expected ${expected}, got ${actual}`);
+        }
+        info(`Verified ${filename} against checksums.txt`);
     }
     getToolName(platform) {
         return platform === 'windows' ? `${TOOL_NAME}.exe` : TOOL_NAME;

@@ -16,6 +16,9 @@
 import { addPath } from '@actions/core'
 import { HttpClient } from '@actions/http-client'
 import { cacheDir, downloadTool, extractTar, find } from '@actions/tool-cache'
+import { createHash } from 'crypto'
+import * as fs from 'fs'
+import * as os from 'os'
 import * as path from 'path'
 import { instance, mock, reset, when } from 'ts-mockito'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -37,7 +40,6 @@ const WANT_TOOL_NAME = 'gremlins'
 const WANT_VERSION = '1.2.3'
 const WANT_ARCH = 'amd64'
 const WANT_ARTIFACT_BASE_URL = `https://github.com/go-gremlins/gremlins/releases/download/v${WANT_VERSION}`
-const WANT_ARCHIVE_PATH = 'artifact'
 const WANT_EXTRATED_PATH = 'extracted'
 const WANT_CACHED_PATH = 'cached'
 
@@ -49,11 +51,32 @@ describe('artifact', () => {
   const mockCacheDir = vi.mocked(cacheDir)
   const mockFind = vi.mocked(find)
   const mockAddPath = vi.mocked(addPath)
+  const linuxFilename = `gremlins_${WANT_VERSION}_linux_${WANT_ARCH}.tar.gz`
+  const windowsFilename = `gremlins_${WANT_VERSION}_windows_${WANT_ARCH}.tar.gz`
+  const wantChecksumsUrl = `${WANT_ARTIFACT_BASE_URL}/checksums.txt`
+  let WANT_ARCHIVE_PATH: string
+  let checksumsPath: string
+
+  const sha256 = (file: string): string =>
+    createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+  const writeChecksums = (content: string): void =>
+    fs.writeFileSync(checksumsPath, content)
+  const newArtifact = (): Artifact =>
+    new Artifact(instance(context), instance(versionMock))
 
   beforeEach(() => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gremlins-art-'))
+    WANT_ARCHIVE_PATH = path.join(dir, 'archive')
+    checksumsPath = path.join(dir, 'checksums.txt')
+    fs.writeFileSync(WANT_ARCHIVE_PATH, 'fake archive')
+    const hash = sha256(WANT_ARCHIVE_PATH)
+    writeChecksums(`${hash}  ${linuxFilename}\n${hash}  ${windowsFilename}\n`)
+
     when(versionMock.getRaw()).thenResolve(WANT_VERSION)
     when(context.arch()).thenReturn(WANT_ARCH)
-    mockDownTool.mockResolvedValue(WANT_ARCHIVE_PATH)
+    mockDownTool.mockImplementation(async (url) =>
+      url.endsWith('/checksums.txt') ? checksumsPath : WANT_ARCHIVE_PATH
+    )
     mockCacheDir.mockResolvedValue(WANT_CACHED_PATH)
     mockFind.mockReturnValue('')
     mockExtractTar.mockResolvedValue(WANT_EXTRATED_PATH)
@@ -74,8 +97,9 @@ describe('artifact', () => {
     const wantExePath = path.join(WANT_CACHED_PATH, WANT_TOOL_NAME)
 
     expect(await art.getExePath()).toEqual(wantExePath)
-    expect(mockDownTool).toHaveBeenCalledTimes(1)
+    expect(mockDownTool).toHaveBeenCalledTimes(2)
     expect(mockDownTool).toHaveBeenCalledWith(wantUrl)
+    expect(mockDownTool).toHaveBeenCalledWith(wantChecksumsUrl)
     expect(mockExtractTar).toHaveBeenCalledTimes(1)
     expect(mockExtractTar).toHaveBeenCalledWith(WANT_ARCHIVE_PATH)
     expect(mockCacheDir).toHaveBeenCalledTimes(1)
@@ -98,8 +122,9 @@ describe('artifact', () => {
     const wantExePath = path.join(WANT_CACHED_PATH, `${WANT_TOOL_NAME}.exe`)
 
     expect(await art.getExePath()).toEqual(wantExePath)
-    expect(mockDownTool).toHaveBeenCalledTimes(1)
+    expect(mockDownTool).toHaveBeenCalledTimes(2)
     expect(mockDownTool).toHaveBeenCalledWith(wantUrl)
+    expect(mockDownTool).toHaveBeenCalledWith(wantChecksumsUrl)
     expect(mockExtractTar).toHaveBeenCalledTimes(1)
     expect(mockExtractTar).toHaveBeenCalledWith(WANT_ARCHIVE_PATH)
     expect(mockCacheDir).toHaveBeenCalledTimes(1)
@@ -110,6 +135,51 @@ describe('artifact', () => {
       WANT_ARCH
     )
     expect(mockAddPath).toHaveBeenCalledWith(WANT_CACHED_PATH)
+  })
+
+  it('fails without extracting when the checksum does not match', async () => {
+    when(context.platform()).thenReturn('linux')
+    const wrong = '0'.repeat(64)
+    writeChecksums(`${wrong}  ${linuxFilename}\n`)
+
+    await expect(newArtifact().getExePath()).rejects.toThrow(
+      `checksum mismatch for ${linuxFilename}: expected ${wrong}, got ${sha256(WANT_ARCHIVE_PATH)}`
+    )
+    expect(mockExtractTar).not.toHaveBeenCalled()
+    expect(mockCacheDir).not.toHaveBeenCalled()
+  })
+
+  it('fails when the archive is not listed in checksums.txt', async () => {
+    when(context.platform()).thenReturn('linux')
+    writeChecksums(`${sha256(WANT_ARCHIVE_PATH)}  x_${linuxFilename}\n`)
+
+    await expect(newArtifact().getExePath()).rejects.toThrow(
+      `${linuxFilename} is not listed in checksums.txt`
+    )
+    expect(mockExtractTar).not.toHaveBeenCalled()
+  })
+
+  it('fails when checksums.txt cannot be downloaded', async () => {
+    when(context.platform()).thenReturn('linux')
+    mockDownTool.mockImplementation(async (url) => {
+      if (url.endsWith('/checksums.txt')) {
+        throw new Error('Unexpected HTTP response: 404')
+      }
+      return WANT_ARCHIVE_PATH
+    })
+
+    await expect(newArtifact().getExePath()).rejects.toThrow('404')
+    expect(mockExtractTar).not.toHaveBeenCalled()
+  })
+
+  it('accepts uppercase hashes and CRLF line endings', async () => {
+    when(context.platform()).thenReturn('linux')
+    writeChecksums(
+      `${sha256(WANT_ARCHIVE_PATH).toUpperCase()}  ${linuxFilename}\r\n\r\n`
+    )
+
+    await newArtifact().getExePath()
+    expect(mockExtractTar).toHaveBeenCalledWith(WANT_ARCHIVE_PATH)
   })
 
   it('returns cached if windows artifact is cached', async () => {
