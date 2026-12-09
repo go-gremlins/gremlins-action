@@ -35992,8 +35992,7 @@ async function run() {
         await gremlins.run();
     }
     catch (error) {
-        if (error instanceof Error)
-            setFailed(error.message);
+        setFailed(error instanceof Error ? error.message : String(error));
     }
 }
 run();

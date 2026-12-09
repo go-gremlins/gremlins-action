@@ -26,7 +26,7 @@ async function run(): Promise<void> {
     const gremlins = new Gremlins(context, artifact)
     await gremlins.run()
   } catch (error) {
-    if (error instanceof Error) core.setFailed(error.message)
+    core.setFailed(error instanceof Error ? error.message : String(error))
   }
 }
 
