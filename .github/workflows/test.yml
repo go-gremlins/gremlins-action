@@ -47,6 +47,7 @@ jobs:
           args: --tags="tag1,tag2"
           workdir: test
       - name: Check the step outputs are set
+        shell: bash # windows-latest defaults to pwsh
         env:
           EFFICACY: ${{ steps.unleash.outputs.test-efficacy }}
           RUNNABLE: ${{ steps.unleash.outputs.mutants-runnable }}
