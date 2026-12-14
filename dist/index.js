@@ -35821,6 +35821,7 @@ class Context {
 
 
 const CI_OUTPUT_SINCE = '0.8.0';
+const EXIT_CODES_URL = 'https://gremlins.dev/latest/usage/commands/unleash/#exit-codes';
 class Gremlins {
     ctx;
     artifact;
@@ -35833,7 +35834,9 @@ class Gremlins {
     async run() {
         const bin = await this.artifact.getExePath();
         const inputs = this.ctx.getInputs();
-        const execOptions = {};
+        // Gremlins' exit codes carry meaning (thresholds, --fail-on, ...) that only
+        // its docs explain, so fail with a pointer there instead of exec's bare code.
+        const execOptions = { ignoreReturnCode: true };
         // exec splits the command line itself, honouring double quotes.
         const commandLine = [
             `"${bin}" unleash`,
@@ -35846,7 +35849,11 @@ class Gremlins {
             info(`Using ${inputs?.workdir} as working directory`);
             execOptions.cwd = inputs?.workdir;
         }
-        return await exec_exec(commandLine, [], execOptions);
+        const exitCode = await exec_exec(commandLine, [], execOptions);
+        if (exitCode !== 0) {
+            throw new Error(`Gremlins exited with code ${exitCode}, see ${EXIT_CODES_URL}`);
+        }
+        return exitCode;
     }
     // Gremlins writes the step outputs itself; the action parses nothing.
     async ciOutputFlag() {

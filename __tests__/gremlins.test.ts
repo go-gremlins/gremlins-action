@@ -43,6 +43,7 @@ describe('gremlins', () => {
     when(artifact.getExePath()).thenResolve('path/to/go')
     when(version.getRaw()).thenResolve('0.8.0')
     vi.stubEnv('GITHUB_OUTPUT', '')
+    vi.mocked(exec).mockResolvedValue(0)
   })
 
   const newGremlins = (): Gremlins =>
@@ -53,7 +54,9 @@ describe('gremlins', () => {
 
     await gremlins.run()
 
-    expect(exec).toHaveBeenCalledWith('"path/to/go" unleash', [], {})
+    expect(exec).toHaveBeenCalledWith('"path/to/go" unleash', [], {
+      ignoreReturnCode: true,
+    })
   })
 
   it('runs gremlins unleash with args', async () => {
@@ -72,7 +75,7 @@ describe('gremlins', () => {
     expect(exec).toHaveBeenCalledWith(
       '"path/to/go" unleash --tags="tag1,tag2" --silent',
       [],
-      {}
+      { ignoreReturnCode: true }
     )
   })
 
@@ -89,6 +92,7 @@ describe('gremlins', () => {
     await gremlins.run()
 
     expect(exec).toHaveBeenCalledWith('"path/to/go" unleash', [], {
+      ignoreReturnCode: true,
       cwd: 'test/dir',
     })
   })
@@ -108,7 +112,7 @@ describe('gremlins', () => {
     expect(exec).toHaveBeenCalledWith(
       '"path/to/go" unleash --ci-output "/runner/out" --silent',
       [],
-      {}
+      { ignoreReturnCode: true }
     )
   })
 
@@ -120,7 +124,7 @@ describe('gremlins', () => {
     expect(exec).toHaveBeenCalledWith(
       '"path/to/go" unleash --ci-output "/my runner/out"',
       [],
-      {}
+      { ignoreReturnCode: true }
     )
   })
 
@@ -130,16 +134,35 @@ describe('gremlins', () => {
 
     await newGremlins().run()
 
-    expect(exec).toHaveBeenCalledWith('"path/to/go" unleash', [], {})
+    expect(exec).toHaveBeenCalledWith('"path/to/go" unleash', [], {
+      ignoreReturnCode: true,
+    })
     expect(core.info).toHaveBeenCalledWith(expect.stringContaining('0.8.0'))
   })
 
   it('skips --ci-output without GITHUB_OUTPUT', async () => {
     await newGremlins().run()
 
-    expect(exec).toHaveBeenCalledWith('"path/to/go" unleash', [], {})
+    expect(exec).toHaveBeenCalledWith('"path/to/go" unleash', [], {
+      ignoreReturnCode: true,
+    })
     expect(core.info).toHaveBeenCalledWith(
       expect.stringContaining('GITHUB_OUTPUT')
     )
+  })
+
+  it('fails with the exit code and a link to the exit code reference', async () => {
+    vi.mocked(exec).mockResolvedValue(130)
+    const gremlins = newGremlins()
+
+    await expect(gremlins.run()).rejects.toThrow(
+      'Gremlins exited with code 130, see https://gremlins.dev/latest/usage/commands/unleash/#exit-codes'
+    )
+  })
+
+  it('resolves with exit code 0', async () => {
+    const gremlins = newGremlins()
+
+    await expect(gremlins.run()).resolves.toBe(0)
   })
 })
