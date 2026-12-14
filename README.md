@@ -63,7 +63,8 @@ release's `checksums.txt` and fails the step if the SHA-256 does not match.
 With Gremlins 0.8.0 or newer, the action exposes the results of the run as
 step outputs. They are set even when a threshold fails the step, and left
 unset when Gremlins fails before reporting (a build error, a failing test
-baseline) or finds no mutants in scope.
+baseline), finds no mutants in scope, or is given a `--diff` that matches no
+file in the run.
 
 | Output                  | Description                                    | Gremlins |
 |-------------------------|------------------------------------------------|----------|
