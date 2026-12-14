@@ -22,7 +22,7 @@ outputs:
   mutations-coverage:
     description: 'Mutations coverage, in percent (Gremlins 0.8.0+)'
   mutants-total:
-    description: 'Every mutant, whatever its status; on Gremlins 0.8.0 it leaves out not covered mutants (Gremlins 0.8.0+)'
+    description: 'Every mutant, whatever its status; on Gremlins 0.8.0 only killed, lived and not viable ones (Gremlins 0.8.0+)'
   mutants-killed:
     description: 'Killed mutants (Gremlins 0.8.0+)'
   mutants-lived:

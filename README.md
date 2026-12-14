@@ -84,7 +84,7 @@ file in the run.
 | `report`                | Absolute path of the `--output` JSON report    | 0.8.0    |
 
 > **¹** From 0.9.0 the per-status outputs add up to `mutants-total`. On 0.8.0
-> it leaves out not covered mutants.
+> it counts only killed, lived and not viable mutants.
 
 `report` is set only when you pass `--output`. A later step reads the outputs
 through the step's `id`:
