@@ -15,9 +15,13 @@
  */
 import * as core from '@actions/core'
 import { ExecOptions, exec } from '@actions/exec'
+import * as semver from 'semver'
 
 import { Artifact } from './artifact'
 import { Context } from './context'
+import { Version } from './version'
+
+const CI_OUTPUT_SINCE = '0.8.0'
 
 const EXIT_CODES_URL =
   'https://gremlins.dev/latest/usage/commands/unleash/#exit-codes'
@@ -25,7 +29,8 @@ const EXIT_CODES_URL =
 export class Gremlins {
   constructor(
     private ctx: Context,
-    private artifact: Artifact
+    private artifact: Artifact,
+    private version: Version
   ) {}
 
   async run(): Promise<number> {
@@ -36,7 +41,13 @@ export class Gremlins {
     // its docs explain, so fail with a pointer there instead of exec's bare code.
     const execOptions: ExecOptions = { ignoreReturnCode: true }
     // exec splits the command line itself, honouring double quotes.
-    const commandLine = `"${bin}" unleash ${inputs?.args ?? ''}`.trim()
+    const commandLine = [
+      `"${bin}" unleash`,
+      await this.ciOutputFlag(),
+      inputs?.args ?? '',
+    ]
+      .filter(Boolean)
+      .join(' ')
 
     if (inputs?.workdir && inputs?.workdir !== '.') {
       core.info(`Using ${inputs?.workdir} as working directory`)
@@ -50,5 +61,23 @@ export class Gremlins {
       )
     }
     return exitCode
+  }
+
+  // Gremlins writes the step outputs itself; the action parses nothing.
+  private async ciOutputFlag(): Promise<string> {
+    const outputFile = process.env.GITHUB_OUTPUT
+    if (!outputFile) {
+      core.info('GITHUB_OUTPUT is not set: step outputs are not set')
+      return ''
+    }
+    const release = await this.version.getRaw()
+    if (semver.lt(release, CI_OUTPUT_SINCE)) {
+      core.info(
+        `Gremlins ${release} cannot set step outputs: they need ${CI_OUTPUT_SINCE} or newer`
+      )
+      return ''
+    }
+
+    return `--ci-output "${outputFile}"`
   }
 }

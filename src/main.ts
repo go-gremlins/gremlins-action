@@ -18,12 +18,16 @@ import * as core from '@actions/core'
 import { Artifact } from './artifact'
 import { Context } from './context'
 import { Gremlins } from './gremlins'
+import { Version, githubClient } from './version'
 
 async function run(): Promise<void> {
   try {
     const context = new Context()
-    const artifact = new Artifact(context)
-    const gremlins = new Gremlins(context, artifact)
+    const { version, token } = context.getInputs()
+    // One Version, so the release is looked up once for download and flags.
+    const v = new Version(version, githubClient(token))
+    const artifact = new Artifact(context, v)
+    const gremlins = new Gremlins(context, artifact, v)
     await gremlins.run()
   } catch (error) {
     core.setFailed(error instanceof Error ? error.message : String(error))

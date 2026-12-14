@@ -20,25 +20,16 @@ import { readFile } from 'fs/promises'
 import * as path from 'path'
 
 import { Context } from './context'
-import { Version, githubClient } from './version'
+import { Version } from './version'
 
 const TOOL_NAME = 'gremlins'
 const DOWNLOAD_URL = 'https://github.com/go-gremlins/gremlins/releases/download'
 
 export class Artifact {
-  private version: Version
-
   constructor(
     private context: Context,
-    private v?: Version
-  ) {
-    if (!v) {
-      const { version, token } = context.getInputs()
-      this.version = new Version(version, githubClient(token))
-    } else {
-      this.version = v
-    }
-  }
+    private version: Version
+  ) {}
 
   async getExePath(): Promise<string> {
     const release = await this.version.getRaw()
