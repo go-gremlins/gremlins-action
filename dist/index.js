@@ -35651,121 +35651,6 @@ function _unique(values) {
 //# sourceMappingURL=tool-cache.js.map
 ;// CONCATENATED MODULE: external "fs/promises"
 const promises_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("fs/promises");
-;// CONCATENATED MODULE: ./src/version.ts
-/*
- * Copyright 2022 The Gremlins Authors
- *
- *    Licensed under the Apache License, Version 2.0 (the "License");
- *    you may not use this file except in compliance with the License.
- *    You may obtain a copy of the License at
- *
- *        http://www.apache.org/licenses/LICENSE-2.0
- *
- *    Unless required by applicable law or agreed to in writing, software
- *    distributed under the License is distributed on an "AS IS" BASIS,
- *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- *    See the License for the specific language governing permissions and
- *    limitations under the License.
- */
-
-
-
-
-const RELEASES_URL = `https://api.github.com/repos/go-gremlins/gremlins/releases`;
-const USER_AGENT = 'gremlins-action';
-/**
- * Creates a client for the GitHub API. An empty token sends anonymous
- * requests, which are subject to a much lower rate limit.
- */
-function githubClient(token) {
-    const handlers = token ? [new auth_BearerCredentialHandler(token)] : [];
-    return new lib_HttpClient(USER_AGENT, handlers);
-}
-/** Returns the `rel="next"` URL of a GitHub `Link` header, if any. */
-function nextPageUrl(link) {
-    return link?.match(/<([^>]+)>;\s*rel="next"/)?.[1];
-}
-class Version {
-    wantVer;
-    client;
-    version;
-    httpClient;
-    // Takes a wantVer that can be 'latest', empty string, or it can be a specific
-    // wantVer or a parametrized wantVer. Please, refer to semver documentation
-    // for the range syntax:
-    // https://github.com/npm/node-semver#advanced-range-syntax
-    constructor(wantVer, client) {
-        this.wantVer = wantVer;
-        this.client = client;
-        if (!client) {
-            this.httpClient = new lib_HttpClient(USER_AGENT);
-        }
-        else {
-            this.httpClient = client;
-        }
-        this.version = this.getRelease(wantVer);
-    }
-    // Returns the found version in the format 'vX.Y.Z'.
-    async get() {
-        info(`Found ${await this.version} release`);
-        return this.version;
-    }
-    async getRaw() {
-        const v = node_modules_semver.clean(await this.get());
-        if (!v) {
-            throw Error('Panic: this should never happen.');
-        }
-        return v;
-    }
-    async getRelease(version) {
-        if (!node_modules_semver.valid(version)) {
-            return await this.resolveVersion(version);
-        }
-        // Gremlins tags carry the v; semver.valid strips it if the user typed it.
-        const url = `${RELEASES_URL}/tags/v${node_modules_semver.valid(version)}`;
-        const res = await this.httpClient.getJson(url);
-        if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
-            throw Error(`Cannot find Gremlins release ${version}`);
-        }
-        return res?.result?.tag_name;
-    }
-    async resolveVersion(version) {
-        if (version === 'latest' || version === '') {
-            return await this.getLatestTag();
-        }
-        const allTags = await this.getAllTags();
-        const v = node_modules_semver.maxSatisfying(allTags, version);
-        if (!v) {
-            throw Error(`Impossible to find version ${version}`);
-        }
-        return v;
-    }
-    async getLatestTag() {
-        const url = `${RELEASES_URL}/latest`;
-        const res = await this.httpClient.getJson(url);
-        if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
-            throw Error('Cannot find Gremlins releases.');
-        }
-        if (!node_modules_semver.valid(res.result.tag_name)) {
-            throw Error('Impossible to find latest release.');
-        }
-        return res.result.tag_name;
-    }
-    async getAllTags() {
-        const tags = [];
-        let url = `${RELEASES_URL}?per_page=100`;
-        while (url) {
-            const res = await this.httpClient.getJson(url);
-            if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
-                throw Error('Cannot find Gremlins releases.');
-            }
-            tags.push(...res.result.map((value) => value.tag_name));
-            url = nextPageUrl(res.headers.link);
-        }
-        return tags;
-    }
-}
-
 ;// CONCATENATED MODULE: ./src/artifact.ts
 /*
  * Copyright 2022 The Gremlins Authors
@@ -35787,23 +35672,14 @@ class Version {
 
 
 
-
 const TOOL_NAME = 'gremlins';
 const DOWNLOAD_URL = 'https://github.com/go-gremlins/gremlins/releases/download';
 class Artifact {
     context;
-    v;
     version;
-    constructor(context, v) {
+    constructor(context, version) {
         this.context = context;
-        this.v = v;
-        if (!v) {
-            const { version, token } = context.getInputs();
-            this.version = new Version(version, githubClient(token));
-        }
-        else {
-            this.version = v;
-        }
+        this.version = version;
     }
     async getExePath() {
         const release = await this.version.getRaw();
@@ -35943,24 +35819,163 @@ class Context {
  */
 
 
+
+const CI_OUTPUT_SINCE = '0.8.0';
 class Gremlins {
     ctx;
     artifact;
-    constructor(ctx, artifact) {
+    version;
+    constructor(ctx, artifact, version) {
         this.ctx = ctx;
         this.artifact = artifact;
+        this.version = version;
     }
     async run() {
         const bin = await this.artifact.getExePath();
         const inputs = this.ctx.getInputs();
         const execOptions = {};
         // exec splits the command line itself, honouring double quotes.
-        const commandLine = `"${bin}" unleash ${inputs?.args ?? ''}`.trim();
+        const commandLine = [
+            `"${bin}" unleash`,
+            await this.ciOutputFlag(),
+            inputs?.args ?? '',
+        ]
+            .filter(Boolean)
+            .join(' ');
         if (inputs?.workdir && inputs?.workdir !== '.') {
             info(`Using ${inputs?.workdir} as working directory`);
             execOptions.cwd = inputs?.workdir;
         }
         return await exec_exec(commandLine, [], execOptions);
+    }
+    // Gremlins writes the step outputs itself; the action parses nothing.
+    async ciOutputFlag() {
+        const outputFile = process.env.GITHUB_OUTPUT;
+        if (!outputFile) {
+            info('GITHUB_OUTPUT is not set: step outputs are not set');
+            return '';
+        }
+        const release = await this.version.getRaw();
+        if (node_modules_semver.lt(release, CI_OUTPUT_SINCE)) {
+            info(`Gremlins ${release} cannot set step outputs: they need ${CI_OUTPUT_SINCE} or newer`);
+            return '';
+        }
+        return `--ci-output "${outputFile}"`;
+    }
+}
+
+;// CONCATENATED MODULE: ./src/version.ts
+/*
+ * Copyright 2022 The Gremlins Authors
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ */
+
+
+
+
+const RELEASES_URL = `https://api.github.com/repos/go-gremlins/gremlins/releases`;
+const USER_AGENT = 'gremlins-action';
+/**
+ * Creates a client for the GitHub API. An empty token sends anonymous
+ * requests, which are subject to a much lower rate limit.
+ */
+function githubClient(token) {
+    const handlers = token ? [new auth_BearerCredentialHandler(token)] : [];
+    return new lib_HttpClient(USER_AGENT, handlers);
+}
+/** Returns the `rel="next"` URL of a GitHub `Link` header, if any. */
+function nextPageUrl(link) {
+    return link?.match(/<([^>]+)>;\s*rel="next"/)?.[1];
+}
+class Version {
+    wantVer;
+    client;
+    version;
+    httpClient;
+    // Takes a wantVer that can be 'latest', empty string, or it can be a specific
+    // wantVer or a parametrized wantVer. Please, refer to semver documentation
+    // for the range syntax:
+    // https://github.com/npm/node-semver#advanced-range-syntax
+    constructor(wantVer, client) {
+        this.wantVer = wantVer;
+        this.client = client;
+        if (!client) {
+            this.httpClient = new lib_HttpClient(USER_AGENT);
+        }
+        else {
+            this.httpClient = client;
+        }
+        this.version = this.getRelease(wantVer);
+    }
+    // Returns the found version in the format 'vX.Y.Z'.
+    async get() {
+        info(`Found ${await this.version} release`);
+        return this.version;
+    }
+    async getRaw() {
+        const v = node_modules_semver.clean(await this.get());
+        if (!v) {
+            throw Error('Panic: this should never happen.');
+        }
+        return v;
+    }
+    async getRelease(version) {
+        if (!node_modules_semver.valid(version)) {
+            return await this.resolveVersion(version);
+        }
+        // Gremlins tags carry the v; semver.valid strips it if the user typed it.
+        const url = `${RELEASES_URL}/tags/v${node_modules_semver.valid(version)}`;
+        const res = await this.httpClient.getJson(url);
+        if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
+            throw Error(`Cannot find Gremlins release ${version}`);
+        }
+        return res?.result?.tag_name;
+    }
+    async resolveVersion(version) {
+        if (version === 'latest' || version === '') {
+            return await this.getLatestTag();
+        }
+        const allTags = await this.getAllTags();
+        const v = node_modules_semver.maxSatisfying(allTags, version);
+        if (!v) {
+            throw Error(`Impossible to find version ${version}`);
+        }
+        return v;
+    }
+    async getLatestTag() {
+        const url = `${RELEASES_URL}/latest`;
+        const res = await this.httpClient.getJson(url);
+        if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
+            throw Error('Cannot find Gremlins releases.');
+        }
+        if (!node_modules_semver.valid(res.result.tag_name)) {
+            throw Error('Impossible to find latest release.');
+        }
+        return res.result.tag_name;
+    }
+    async getAllTags() {
+        const tags = [];
+        let url = `${RELEASES_URL}?per_page=100`;
+        while (url) {
+            const res = await this.httpClient.getJson(url);
+            if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
+                throw Error('Cannot find Gremlins releases.');
+            }
+            tags.push(...res.result.map((value) => value.tag_name));
+            url = nextPageUrl(res.headers.link);
+        }
+        return tags;
     }
 }
 
@@ -35984,11 +35999,15 @@ class Gremlins {
 
 
 
+
 async function run() {
     try {
         const context = new Context();
-        const artifact = new Artifact(context);
-        const gremlins = new Gremlins(context, artifact);
+        const { version, token } = context.getInputs();
+        // One Version, so the release is looked up once for download and flags.
+        const v = new Version(version, githubClient(token));
+        const artifact = new Artifact(context, v);
+        const gremlins = new Gremlins(context, artifact, v);
         await gremlins.run();
     }
     catch (error) {
