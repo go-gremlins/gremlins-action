@@ -1,6 +1,6 @@
 {
   "name": "gremlins-action",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "The official GitHub Action for Gremlins",
   "main": "dist/index.js",
   "scripts": {
@@ -21,7 +21,9 @@
   "keywords": [
     "actions",
     "node",
-    "setup"
+    "gremlins",
+    "mutation-testing",
+    "go"
   ],
   "bugs": {
     "url": "https://github.com/go-gremlins/gremlins-action/issues"
