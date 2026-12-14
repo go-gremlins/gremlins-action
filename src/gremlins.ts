@@ -19,6 +19,9 @@ import { ExecOptions, exec } from '@actions/exec'
 import { Artifact } from './artifact'
 import { Context } from './context'
 
+const EXIT_CODES_URL =
+  'https://gremlins.dev/latest/usage/commands/unleash/#exit-codes'
+
 export class Gremlins {
   constructor(
     private ctx: Context,
@@ -29,7 +32,9 @@ export class Gremlins {
     const bin = await this.artifact.getExePath()
     const inputs = this.ctx.getInputs()
 
-    const execOptions: ExecOptions = {}
+    // Gremlins' exit codes carry meaning (thresholds, --fail-on, ...) that only
+    // its docs explain, so fail with a pointer there instead of exec's bare code.
+    const execOptions: ExecOptions = { ignoreReturnCode: true }
     // exec splits the command line itself, honouring double quotes.
     const commandLine = `"${bin}" unleash ${inputs?.args ?? ''}`.trim()
 
@@ -38,6 +43,12 @@ export class Gremlins {
       execOptions.cwd = inputs?.workdir
     }
 
-    return await exec(commandLine, [], execOptions)
+    const exitCode = await exec(commandLine, [], execOptions)
+    if (exitCode !== 0) {
+      throw new Error(
+        `Gremlins exited with code ${exitCode}, see ${EXIT_CODES_URL}`
+      )
+    }
+    return exitCode
   }
 }
