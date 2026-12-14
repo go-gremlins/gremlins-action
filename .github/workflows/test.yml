@@ -40,11 +40,17 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: 'test/go.mod'
-      - uses: ./
+      - id: unleash
+        uses: ./
         with:
           version: latest
           args: --tags="tag1,tag2"
           workdir: test
+      - name: Check the step outputs are set
+        env:
+          EFFICACY: ${{ steps.unleash.outputs.test-efficacy }}
+          RUNNABLE: ${{ steps.unleash.outputs.mutants-runnable }}
+        run: test -n "$EFFICACY" && test -n "$RUNNABLE"
   versions: # pinned versions and ranges resolve to the right release
     runs-on: ubuntu-latest
     strategy:
@@ -61,7 +67,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: 'test/go.mod'
-      - uses: ./
+      - id: unleash
+        uses: ./
         with:
           version: ${{ matrix.version }}
           workdir: test
@@ -69,6 +76,10 @@ jobs:
         env:
           EXPECT: ${{ matrix.expect }}
         run: gremlins --version | tee /dev/stderr | grep -F "$EXPECT"
+      - name: Check no step outputs before Gremlins 0.8.0
+        env:
+          EFFICACY: ${{ steps.unleash.outputs.test-efficacy }}
+        run: test -z "$EFFICACY"
   threshold-failure: # an unreachable threshold fails the step
     runs-on: ubuntu-latest
     steps:
@@ -89,6 +100,8 @@ jobs:
       - name: Check Gremlins ran and failed the step
         env:
           OUTCOME: ${{ steps.unleash.outcome }}
+          EFFICACY: ${{ steps.unleash.outputs.test-efficacy }}
         run: |
           gremlins --version
           test "$OUTCOME" = failure
+          test -n "$EFFICACY"

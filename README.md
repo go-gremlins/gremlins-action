@@ -58,6 +58,44 @@ release's `checksums.txt` and fails the step if the SHA-256 does not match.
 > **²** Used to look up Gremlins releases. Authenticated requests avoid the low
 > rate limit GitHub applies to anonymous API calls.
 
+## Outputs
+
+With Gremlins 0.8.0 or newer, the action exposes the results of the run as
+step outputs. They are set even when a threshold fails the step, and left
+unset when Gremlins fails before reporting (a build error, a failing test
+baseline) or finds no mutants in scope.
+
+| Output                  | Description                                    | Gremlins |
+|-------------------------|------------------------------------------------|----------|
+| `test-efficacy`         | Test efficacy, in percent                      | 0.8.0    |
+| `mutations-coverage`    | Mutations coverage, in percent                 | 0.8.0    |
+| `mutants-total`**¹**    | Every mutant, whatever its status              | 0.8.0    |
+| `mutants-killed`        | Killed mutants                                 | 0.8.0    |
+| `mutants-lived`         | Lived mutants                                  | 0.8.0    |
+| `mutants-not-covered`   | Not covered mutants                            | 0.8.0    |
+| `mutants-not-viable`    | Not viable mutants                             | 0.8.0    |
+| `mutants-timed-out`     | Timed out mutants                              | 0.9.0    |
+| `mutants-run-timed-out` | Run timed out mutants                          | 0.9.0    |
+| `mutants-errored`       | Errored mutants                                | 0.9.0    |
+| `mutants-flaky`         | Flaky mutants                                  | 0.9.0    |
+| `mutants-skipped`       | Skipped mutants                                | 0.9.0    |
+| `mutants-runnable`      | Runnable mutants (dry run)                     | 0.9.0    |
+| `report`                | Absolute path of the `--output` JSON report    | 0.8.0    |
+
+> **¹** From 0.9.0 the per-status outputs add up to `mutants-total`. On 0.8.0
+> it leaves out not covered mutants.
+
+`report` is set only when you pass `--output`. A later step reads the outputs
+through the step's `id`:
+
+```yaml
+    - id: gremlins
+      uses: go-gremlins/gremlins-action@v2
+    - env:
+        EFFICACY: ${{ steps.gremlins.outputs.test-efficacy }}
+      run: echo "Test efficacy: $EFFICACY%"
+```
+
 ## Pull requests
 
 To mutate only the code a pull request changes, pass Gremlins' `--diff` the

@@ -16,6 +16,35 @@ inputs:
     required: false
     description: 'GitHub token used to query Gremlins releases, avoiding the anonymous API rate limit'
     default: ${{ github.token }}
+outputs:
+  test-efficacy:
+    description: 'Test efficacy, in percent (Gremlins 0.8.0+)'
+  mutations-coverage:
+    description: 'Mutations coverage, in percent (Gremlins 0.8.0+)'
+  mutants-total:
+    description: 'Every mutant, whatever its status; on Gremlins 0.8.0 it leaves out not covered mutants (Gremlins 0.8.0+)'
+  mutants-killed:
+    description: 'Killed mutants (Gremlins 0.8.0+)'
+  mutants-lived:
+    description: 'Lived mutants (Gremlins 0.8.0+)'
+  mutants-not-covered:
+    description: 'Not covered mutants (Gremlins 0.8.0+)'
+  mutants-not-viable:
+    description: 'Not viable mutants (Gremlins 0.8.0+)'
+  mutants-timed-out:
+    description: 'Timed out mutants (Gremlins 0.9.0+)'
+  mutants-run-timed-out:
+    description: 'Run timed out mutants (Gremlins 0.9.0+)'
+  mutants-errored:
+    description: 'Errored mutants (Gremlins 0.9.0+)'
+  mutants-flaky:
+    description: 'Flaky mutants (Gremlins 0.9.0+)'
+  mutants-skipped:
+    description: 'Skipped mutants (Gremlins 0.9.0+)'
+  mutants-runnable:
+    description: 'Runnable mutants, in a dry run (Gremlins 0.9.0+)'
+  report:
+    description: 'Absolute path of the JSON report, set only when args pass --output (Gremlins 0.8.0+)'
 runs:
   using: 'node24'
   main: 'dist/index.js'
