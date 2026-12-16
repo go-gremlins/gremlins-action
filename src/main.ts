@@ -16,6 +16,7 @@
 import * as core from '@actions/core'
 
 import { Artifact } from './artifact'
+import { TestMapCache } from './cache'
 import { Context } from './context'
 import { Gremlins } from './gremlins'
 import { Version, githubClient } from './version'
@@ -28,7 +29,14 @@ async function run(): Promise<void> {
     const v = new Version(version, githubClient(token))
     const artifact = new Artifact(context, v)
     const gremlins = new Gremlins(context, artifact, v)
-    await gremlins.run()
+    const cache = new TestMapCache(context, v)
+    await cache.restore()
+    try {
+      await gremlins.run()
+    } finally {
+      // A run that fails its thresholds still builds a valid map.
+      await cache.save()
+    }
   } catch (error) {
     core.setFailed(error instanceof Error ? error.message : String(error))
   }

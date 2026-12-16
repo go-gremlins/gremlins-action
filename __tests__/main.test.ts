@@ -17,11 +17,15 @@ import * as core from '@actions/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Artifact } from '../src/artifact'
+import { TestMapCache } from '../src/cache'
 import { Gremlins } from '../src/gremlins'
 import { Version, githubClient } from '../src/version'
 
 vi.mock('@actions/core')
 const thrown: { value: unknown } = vi.hoisted(() => ({ value: undefined }))
+const runFails: { value: Error | undefined } = vi.hoisted(() => ({
+  value: undefined,
+}))
 vi.mock('../src/context', () => ({
   // function, not arrow: main constructs it with `new`
   Context: vi.fn(function () {
@@ -36,7 +40,16 @@ vi.mock('../src/version', () => ({
 vi.mock('../src/artifact', () => ({ Artifact: vi.fn(function () {}) }))
 vi.mock('../src/gremlins', () => ({
   Gremlins: vi.fn(function () {
-    return { run: vi.fn() }
+    return {
+      run: vi.fn(async () => {
+        if (runFails.value) throw runFails.value
+      }),
+    }
+  }),
+}))
+vi.mock('../src/cache', () => ({
+  TestMapCache: vi.fn(function () {
+    return { restore: vi.fn(), save: vi.fn() }
   }),
 }))
 
@@ -65,5 +78,38 @@ describe('main', () => {
     const version = vi.mocked(Version).mock.instances[0]
     expect(vi.mocked(Artifact).mock.calls[0][1]).toBe(version)
     expect(vi.mocked(Gremlins).mock.calls[0][2]).toBe(version)
+  })
+  it('restores before the run and saves after', async () => {
+    thrown.value = undefined
+    runFails.value = undefined
+    vi.clearAllMocks()
+    await import('../src/main')
+    await vi.waitFor(() =>
+      expect(
+        vi.mocked(TestMapCache).mock.results[0]?.value.save
+      ).toHaveBeenCalled()
+    )
+    const cache = vi.mocked(TestMapCache).mock.results[0].value
+    const run = vi.mocked(Gremlins).mock.results[0].value.run
+    expect(cache.restore.mock.invocationCallOrder[0]).toBeLessThan(
+      run.mock.invocationCallOrder[0]
+    )
+    expect(run.mock.invocationCallOrder[0]).toBeLessThan(
+      cache.save.mock.invocationCallOrder[0]
+    )
+    const version = vi.mocked(Version).mock.instances[0]
+    expect(vi.mocked(TestMapCache).mock.calls[0][1]).toBe(version)
+  })
+
+  it('saves the cache after a failed run', async () => {
+    thrown.value = undefined
+    runFails.value = new Error('thresholds')
+    vi.clearAllMocks()
+    await import('../src/main')
+    await vi.waitFor(() =>
+      expect(core.setFailed).toHaveBeenCalledWith('thresholds')
+    )
+    const cache = vi.mocked(TestMapCache).mock.results[0].value
+    expect(cache.save).toHaveBeenCalled()
   })
 })
