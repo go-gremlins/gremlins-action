@@ -6,6 +6,10 @@ updates:
       interval: "weekly"
       time: "06:00"
       timezone: "Europe/Paris"
+    groups:
+      # CodeQL fails when init and analyze run different versions, so they move together.
+      codeql-action:
+        patterns: [ "github/codeql-action*" ]
     labels:
       - "dependencies"
   - package-ecosystem: "npm"
