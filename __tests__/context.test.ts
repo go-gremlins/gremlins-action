@@ -13,7 +13,7 @@
  *    See the License for the specific language governing permissions and
  *    limitations under the License.
  */
-import { getInput } from '@actions/core'
+import { getBooleanInput, getInput } from '@actions/core'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Context } from '../src/context'
@@ -21,6 +21,7 @@ import { Context } from '../src/context'
 vi.mock('@actions/core')
 
 const mockGetInput = vi.mocked(getInput)
+const mockGetBooleanInput = vi.mocked(getBooleanInput)
 
 describe('platform', () => {
   const testCases: Array<{
@@ -77,6 +78,7 @@ describe('platform', () => {
 
   it('returns the correct inputs', () => {
     mockGetInput.mockReturnValue('test')
+    mockGetBooleanInput.mockReturnValue(true)
 
     const env = new Context()
 
@@ -85,6 +87,7 @@ describe('platform', () => {
       args: 'test',
       workdir: 'test',
       token: 'test',
+      cache: true,
     })
   })
 })

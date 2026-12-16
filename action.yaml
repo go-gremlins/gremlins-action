@@ -16,6 +16,10 @@ inputs:
     required: false
     description: 'GitHub token used to query Gremlins releases, avoiding the anonymous API rate limit'
     default: ${{ github.token }}
+  cache:
+    required: false
+    description: 'Cache the --test-selection test map between runs (Gremlins 0.9.0+)'
+    default: 'false'
 outputs:
   test-efficacy:
     description: 'Test efficacy, in percent (Gremlins 0.8.0+)'

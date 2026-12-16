@@ -65,6 +65,7 @@ describe('gremlins', () => {
       args: '--tags="tag1,tag2" --silent',
       version: '1.2.3',
       token: '',
+      cache: false,
     })
 
     const gremlins = newGremlins()
@@ -85,6 +86,7 @@ describe('gremlins', () => {
       args: undefined,
       version: '1.2.3',
       token: '',
+      cache: false,
     })
 
     const gremlins = newGremlins()
@@ -104,6 +106,7 @@ describe('gremlins', () => {
       args: '--silent',
       version: '0.8.0',
       token: '',
+      cache: false,
     })
 
     await newGremlins().run()
