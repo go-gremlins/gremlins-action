@@ -196,3 +196,6 @@ out
 .yarn/install-state.gz
 .pnp.*
 
+
+# Design specs and plans stay local.
+docs/superpowers/
