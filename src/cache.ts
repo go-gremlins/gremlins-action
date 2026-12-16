@@ -115,8 +115,10 @@ function goSumHash(workdir: string | undefined): string {
   return createHash('sha256').update(readFileSync(goSum)).digest('hex')
 }
 
+// The job keeps two jobs of one run from saving under the same key.
 function runSuffix(): string {
-  return `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`
+  const { GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_JOB } = process.env
+  return `${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${GITHUB_JOB}`
 }
 
 async function isEmpty(dir: string): Promise<boolean> {

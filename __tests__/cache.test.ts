@@ -56,6 +56,7 @@ describe('TestMapCache', () => {
     vi.stubEnv('RUNNER_TEMP', runnerTemp)
     vi.stubEnv('GITHUB_RUN_ID', '42')
     vi.stubEnv('GITHUB_RUN_ATTEMPT', '1')
+    vi.stubEnv('GITHUB_JOB', 'mutation')
     vi.stubEnv('GREMLINS_CACHE_DIR', undefined)
     when(context.getInputs()).thenReturn(inputs(true))
     when(context.platform()).thenReturn('linux')
@@ -92,7 +93,7 @@ describe('TestMapCache', () => {
 
     expect(cache.restoreCache).toHaveBeenCalledWith(
       [defaultDir()],
-      `${prefix}42-1`,
+      `${prefix}42-1-mutation`,
       [prefix]
     )
     expect(process.env.GREMLINS_CACHE_DIR).toBe(defaultDir())
@@ -103,7 +104,7 @@ describe('TestMapCache', () => {
 
     expect(cache.restoreCache).toHaveBeenCalledWith(
       [defaultDir()],
-      'gremlins-testmap-linux-amd64-nogosum-42-1',
+      'gremlins-testmap-linux-amd64-nogosum-42-1-mutation',
       ['gremlins-testmap-linux-amd64-nogosum-']
     )
   })
@@ -164,7 +165,7 @@ describe('TestMapCache', () => {
 
     expect(cache.saveCache).toHaveBeenCalledWith(
       [defaultDir()],
-      'gremlins-testmap-linux-amd64-nogosum-42-1'
+      'gremlins-testmap-linux-amd64-nogosum-42-1-mutation'
     )
   })
 

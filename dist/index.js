@@ -100305,8 +100305,10 @@ function goSumHash(workdir) {
         return NO_GO_SUM;
     return __WEBPACK_EXTERNAL_MODULE_crypto_createHash__('sha256').update(__WEBPACK_EXTERNAL_MODULE_fs_readFileSync__(goSum)).digest('hex');
 }
+// The job keeps two jobs of one run from saving under the same key.
 function runSuffix() {
-    return `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`;
+    const { GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_JOB } = process.env;
+    return `${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${GITHUB_JOB}`;
 }
 async function isEmpty(dir) {
     try {
