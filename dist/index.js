@@ -11,9 +11,9 @@ import { EventEmitter as __WEBPACK_EXTERNAL_MODULE_events_EventEmitter__ } from 
 import { spawn as __WEBPACK_EXTERNAL_MODULE_child_process_spawn__ } from "child_process";
 import { default as __WEBPACK_EXTERNAL_MODULE_assert_default__, ok as __WEBPACK_EXTERNAL_MODULE_assert_ok__ } from "assert";
 import { setTimeout as __WEBPACK_EXTERNAL_MODULE_timers_setTimeout__ } from "timers";
+import { readFile as __WEBPACK_EXTERNAL_MODULE_fs_promises_f8dae9d1_readFile__, readdir as __WEBPACK_EXTERNAL_MODULE_fs_promises_f8dae9d1_readdir__ } from "fs/promises";
 import { Readable as __WEBPACK_EXTERNAL_MODULE_stream_Readable__, pipeline as __WEBPACK_EXTERNAL_MODULE_stream_pipeline__ } from "stream";
 import { promisify as __WEBPACK_EXTERNAL_MODULE_util_promisify__ } from "util";
-import { readFile as __WEBPACK_EXTERNAL_MODULE_fs_promises_f8dae9d1_readFile__, readdir as __WEBPACK_EXTERNAL_MODULE_fs_promises_f8dae9d1_readdir__ } from "fs/promises";
 import { URL as __WEBPACK_EXTERNAL_MODULE_url_URL__ } from "url";
 import { EOL as __WEBPACK_EXTERNAL_MODULE_node_os_e12349cb_EOL__, default as __WEBPACK_EXTERNAL_MODULE_node_os_e12349cb_default__ } from "node:os";
 import { default as __WEBPACK_EXTERNAL_MODULE_node_util_1f093676_default__, inspect as __WEBPACK_EXTERNAL_MODULE_node_util_1f093676_inspect__, types as __WEBPACK_EXTERNAL_MODULE_node_util_1f093676_types__ } from "node:util";
@@ -41767,6 +41767,8 @@ function getIDToken(aud) {
  */
 
 //# sourceMappingURL=core.js.map
+;// external "fs/promises"
+
 // EXTERNAL MODULE: ./node_modules/semver/index.js
 var semver = __nccwpck_require__(2088);
 ;// ./node_modules/@actions/tool-cache/lib/manifest.js
@@ -42582,8 +42584,6 @@ function _unique(values) {
     return Array.from(new Set(values));
 }
 //# sourceMappingURL=tool-cache.js.map
-;// external "fs/promises"
-
 ;// ./src/artifact.ts
 /*
  * Copyright 2022 The Gremlins Authors
@@ -100429,11 +100429,7 @@ class Gremlins {
         // its docs explain, so fail with a pointer there instead of exec's bare code.
         const execOptions = { ignoreReturnCode: true };
         // exec splits the command line itself, honouring double quotes.
-        const commandLine = [
-            `"${bin}" unleash`,
-            await this.ciOutputFlag(),
-            inputs?.args ?? '',
-        ]
+        const commandLine = [`"${bin}" unleash`, await this.ciOutputFlag(), inputs?.args ?? '']
             .filter(Boolean)
             .join(' ');
         if (inputs?.workdir && inputs?.workdir !== '.') {
@@ -100497,8 +100493,6 @@ function nextPageUrl(link) {
     return link?.match(/<([^>]+)>;\s*rel="next"/)?.[1];
 }
 class Version {
-    wantVer;
-    client;
     version;
     httpClient;
     // Takes a wantVer that can be 'latest', empty string, or it can be a specific
@@ -100506,8 +100500,6 @@ class Version {
     // for the range syntax:
     // https://github.com/npm/node-semver#advanced-range-syntax
     constructor(wantVer, client) {
-        this.wantVer = wantVer;
-        this.client = client;
         if (!client) {
             this.httpClient = new HttpClient(USER_AGENT);
         }
