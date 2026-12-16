@@ -13,6 +13,7 @@
  *    See the License for the specific language governing permissions and
  *    limitations under the License.
  */
+
 import * as core from '@actions/core'
 import { ExecOptions, exec } from '@actions/exec'
 import * as semver from 'semver'
@@ -23,8 +24,7 @@ import { Version } from './version'
 
 const CI_OUTPUT_SINCE = '0.8.0'
 
-const EXIT_CODES_URL =
-  'https://gremlins.dev/latest/usage/commands/unleash/#exit-codes'
+const EXIT_CODES_URL = 'https://gremlins.dev/latest/usage/commands/unleash/#exit-codes'
 
 export class Gremlins {
   constructor(
@@ -41,11 +41,7 @@ export class Gremlins {
     // its docs explain, so fail with a pointer there instead of exec's bare code.
     const execOptions: ExecOptions = { ignoreReturnCode: true }
     // exec splits the command line itself, honouring double quotes.
-    const commandLine = [
-      `"${bin}" unleash`,
-      await this.ciOutputFlag(),
-      inputs?.args ?? '',
-    ]
+    const commandLine = [`"${bin}" unleash`, await this.ciOutputFlag(), inputs?.args ?? '']
       .filter(Boolean)
       .join(' ')
 
@@ -56,9 +52,7 @@ export class Gremlins {
 
     const exitCode = await exec(commandLine, [], execOptions)
     if (exitCode !== 0) {
-      throw new Error(
-        `Gremlins exited with code ${exitCode}, see ${EXIT_CODES_URL}`
-      )
+      throw new Error(`Gremlins exited with code ${exitCode}, see ${EXIT_CODES_URL}`)
     }
     return exitCode
   }

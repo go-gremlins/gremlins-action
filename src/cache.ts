@@ -13,13 +13,15 @@
  *    See the License for the specific language governing permissions and
  *    limitations under the License.
  */
-import * as cache from '@actions/cache'
-import * as core from '@actions/core'
+
 import { createHash } from 'crypto'
 import { existsSync, readFileSync } from 'fs'
 import { readdir } from 'fs/promises'
 import * as os from 'os'
 import * as path from 'path'
+
+import * as cache from '@actions/cache'
+import * as core from '@actions/core'
 import * as semver from 'semver'
 
 import { Context } from './context'

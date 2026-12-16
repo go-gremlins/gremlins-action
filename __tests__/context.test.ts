@@ -13,6 +13,7 @@
  *    See the License for the specific language governing permissions and
  *    limitations under the License.
  */
+
 import { getBooleanInput, getInput } from '@actions/core'
 import { describe, expect, it, vi } from 'vitest'
 

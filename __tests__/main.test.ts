@@ -13,6 +13,7 @@
  *    See the License for the specific language governing permissions and
  *    limitations under the License.
  */
+
 import * as core from '@actions/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -85,18 +86,12 @@ describe('main', () => {
     vi.clearAllMocks()
     await import('../src/main')
     await vi.waitFor(() =>
-      expect(
-        vi.mocked(TestMapCache).mock.results[0]?.value.save
-      ).toHaveBeenCalled()
+      expect(vi.mocked(TestMapCache).mock.results[0]?.value.save).toHaveBeenCalled()
     )
     const cache = vi.mocked(TestMapCache).mock.results[0].value
     const run = vi.mocked(Gremlins).mock.results[0].value.run
-    expect(cache.restore.mock.invocationCallOrder[0]).toBeLessThan(
-      run.mock.invocationCallOrder[0]
-    )
-    expect(run.mock.invocationCallOrder[0]).toBeLessThan(
-      cache.save.mock.invocationCallOrder[0]
-    )
+    expect(cache.restore.mock.invocationCallOrder[0]).toBeLessThan(run.mock.invocationCallOrder[0])
+    expect(run.mock.invocationCallOrder[0]).toBeLessThan(cache.save.mock.invocationCallOrder[0])
     const version = vi.mocked(Version).mock.instances[0]
     expect(vi.mocked(TestMapCache).mock.calls[0][1]).toBe(version)
   })
@@ -106,9 +101,7 @@ describe('main', () => {
     runFails.value = new Error('thresholds')
     vi.clearAllMocks()
     await import('../src/main')
-    await vi.waitFor(() =>
-      expect(core.setFailed).toHaveBeenCalledWith('thresholds')
-    )
+    await vi.waitFor(() => expect(core.setFailed).toHaveBeenCalledWith('thresholds'))
     const cache = vi.mocked(TestMapCache).mock.results[0].value
     expect(cache.save).toHaveBeenCalled()
   })

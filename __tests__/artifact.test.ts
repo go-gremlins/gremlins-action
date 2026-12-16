@@ -13,12 +13,14 @@
  *    See the License for the specific language governing permissions and
  *    limitations under the License.
  */
-import { addPath } from '@actions/core'
-import { cacheDir, downloadTool, extractTar, find } from '@actions/tool-cache'
+
 import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
+
+import { addPath } from '@actions/core'
+import { cacheDir, downloadTool, extractTar, find } from '@actions/tool-cache'
 import { instance, mock, reset, when } from 'ts-mockito'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -52,10 +54,8 @@ describe('artifact', () => {
 
   const sha256 = (file: string): string =>
     createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-  const writeChecksums = (content: string): void =>
-    fs.writeFileSync(checksumsPath, content)
-  const newArtifact = (): Artifact =>
-    new Artifact(instance(context), instance(versionMock))
+  const writeChecksums = (content: string): void => fs.writeFileSync(checksumsPath, content)
+  const newArtifact = (): Artifact => new Artifact(instance(context), instance(versionMock))
 
   beforeEach(() => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gremlins-art-'))
@@ -167,9 +167,7 @@ describe('artifact', () => {
 
   it('accepts uppercase hashes and CRLF line endings', async () => {
     when(context.platform()).thenReturn('linux')
-    writeChecksums(
-      `${sha256(WANT_ARCHIVE_PATH).toUpperCase()}  ${linuxFilename}\r\n\r\n`
-    )
+    writeChecksums(`${sha256(WANT_ARCHIVE_PATH).toUpperCase()}  ${linuxFilename}\r\n\r\n`)
 
     await newArtifact().getExePath()
     expect(mockExtractTar).toHaveBeenCalledWith(WANT_ARCHIVE_PATH)
