@@ -14,8 +14,8 @@ runner's OS and arch, and runs `gremlins unleash` with the user's `args` in
 ```bash
 npm ci                # install
 npm test              # vitest with coverage
-npm run lint          # eslint
-npm run format        # prettier
+npm run lint          # oxlint (type-aware)
+npm run format        # oxfmt
 npm run package       # bundle src/ into dist/ with ncc
 npm run all           # typecheck + format + lint + package + test
 ```

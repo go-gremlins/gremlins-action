@@ -49,8 +49,8 @@ export class Version {
   // for the range syntax:
   // https://github.com/npm/node-semver#advanced-range-syntax
   constructor(
-    private wantVer: string,
-    private client?: httpm.HttpClient
+    wantVer: string,
+    client?: httpm.HttpClient
   ) {
     if (!client) {
       this.httpClient = new httpm.HttpClient(USER_AGENT)
