@@ -206,3 +206,17 @@ says what each code means.
 > codes (v0.8.0 added 19, when the tests judged no mutant, and 20, when `--diff`
 > matched no file Gremlins walked). Pin a version or a range for stable
 > behavior.
+
+## Verifying a release
+
+Releases from v2.2.0 on are immutable: once published, a release's tag can't
+be moved or deleted, and GitHub signs an attestation that ties the tag to its
+commit. Check one with the GitHub CLI:
+
+```sh
+gh release verify v2.2.0 --repo go-gremlins/gremlins-action
+```
+
+`v2` moves to each new v2 release, so it can't carry its own attestation. To
+use a reference that never changes, pin a full version such as `@v2.2.0`, or
+its commit SHA.
