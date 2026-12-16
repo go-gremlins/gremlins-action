@@ -35785,10 +35785,11 @@ class Context {
         const args = getInput('args');
         const workdir = getInput('workdir');
         const token = getInput('token');
+        const cache = getBooleanInput('cache');
         core_debug(`Received version ${version}.`);
         core_debug(`Received flags ${args}.`);
         core_debug(`Received workdir ${workdir}`);
-        return { version, args, workdir, token };
+        return { version, args, workdir, token, cache };
     }
 }
 
