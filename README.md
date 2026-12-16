@@ -154,6 +154,26 @@ cached: Gremlins' result cache (`--cache-dir`) stays yours to manage. The
 cache needs Gremlins 0.9.0 or newer; older versions run without it and log a
 warning.
 
+## Runaway mutants
+
+A mutant can turn a loop into one that never ends and allocates on every
+pass. With a worker per CPU, a few of those can use up the runner's memory
+before their timeout fires, and the job dies with no result. Cap each
+mutant's test run with `--test-memory-limit` (Gremlins 0.8.0 or later):
+
+```yaml
+    - uses: go-gremlins/gremlins-action@v2
+      with:
+        args: --test-memory-limit=2G
+```
+
+Gremlins ends a test run that goes over the limit and reports its mutant as
+`ERRORED`, then goes on with the rest. Choose a limit that, multiplied by the
+number of workers, fits in the runner's memory. To fail the step on such
+mutants, add `--fail-on errored` (see [Failing the build](#failing-the-build)).
+See [`--test-memory-limit`](https://gremlins.dev/latest/usage/commands/unleash/#test-memory-limit)
+for how Gremlins measures memory.
+
 ## Failing the build
 
 The step fails whenever Gremlins exits with a non-zero code. To fail the
