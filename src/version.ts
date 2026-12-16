@@ -13,6 +13,7 @@
  *    See the License for the specific language governing permissions and
  *    limitations under the License.
  */
+
 import * as core from '@actions/core'
 import * as httpm from '@actions/http-client'
 import { BearerCredentialHandler } from '@actions/http-client/lib/auth'
@@ -48,10 +49,7 @@ export class Version {
   // wantVer or a parametrized wantVer. Please, refer to semver documentation
   // for the range syntax:
   // https://github.com/npm/node-semver#advanced-range-syntax
-  constructor(
-    wantVer: string,
-    client?: httpm.HttpClient
-  ) {
+  constructor(wantVer: string, client?: httpm.HttpClient) {
     if (!client) {
       this.httpClient = new httpm.HttpClient(USER_AGENT)
     } else {

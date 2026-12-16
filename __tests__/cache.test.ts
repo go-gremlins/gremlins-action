@@ -13,12 +13,14 @@
  *    See the License for the specific language governing permissions and
  *    limitations under the License.
  */
-import * as cache from '@actions/cache'
-import * as core from '@actions/core'
+
 import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
+
+import * as cache from '@actions/cache'
+import * as core from '@actions/core'
 import { instance, mock, reset, when } from 'ts-mockito'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -43,11 +45,9 @@ describe('TestMapCache', () => {
     cache: cacheOn,
   })
 
-  const newCache = (): TestMapCache =>
-    new TestMapCache(instance(context), instance(version))
+  const newCache = (): TestMapCache => new TestMapCache(instance(context), instance(version))
 
-  const sha256 = (s: string): string =>
-    createHash('sha256').update(s).digest('hex')
+  const sha256 = (s: string): string => createHash('sha256').update(s).digest('hex')
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -91,11 +91,9 @@ describe('TestMapCache', () => {
 
     await newCache().restore()
 
-    expect(cache.restoreCache).toHaveBeenCalledWith(
-      [defaultDir()],
-      `${prefix}42-1-mutation`,
-      [prefix]
-    )
+    expect(cache.restoreCache).toHaveBeenCalledWith([defaultDir()], `${prefix}42-1-mutation`, [
+      prefix,
+    ])
     expect(process.env.GREMLINS_CACHE_DIR).toBe(defaultDir())
   })
 
@@ -124,9 +122,7 @@ describe('TestMapCache', () => {
 
     await newCache().restore()
 
-    expect(vi.mocked(cache.restoreCache).mock.calls[0][0]).toEqual([
-      path.join(workdir, 'gc'),
-    ])
+    expect(vi.mocked(cache.restoreCache).mock.calls[0][0]).toEqual([path.join(workdir, 'gc')])
   })
 
   it('warns and skips below Gremlins 0.9.0', async () => {

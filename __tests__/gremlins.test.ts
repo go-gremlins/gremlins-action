@@ -13,6 +13,7 @@
  *    See the License for the specific language governing permissions and
  *    limitations under the License.
  */
+
 import * as core from '@actions/core'
 import { exec } from '@actions/exec'
 import { instance, mock, reset, when } from 'ts-mockito'
@@ -73,11 +74,9 @@ describe('gremlins', () => {
     await gremlins.run()
 
     // exec parses the command line, so quoted args keep their spaces.
-    expect(exec).toHaveBeenCalledWith(
-      '"path/to/go" unleash --tags="tag1,tag2" --silent',
-      [],
-      { ignoreReturnCode: true }
-    )
+    expect(exec).toHaveBeenCalledWith('"path/to/go" unleash --tags="tag1,tag2" --silent', [], {
+      ignoreReturnCode: true,
+    })
   })
 
   it('runs gremlins unleash in workdir', async () => {
@@ -124,11 +123,9 @@ describe('gremlins', () => {
 
     await newGremlins().run()
 
-    expect(exec).toHaveBeenCalledWith(
-      '"path/to/go" unleash --ci-output "/my runner/out"',
-      [],
-      { ignoreReturnCode: true }
-    )
+    expect(exec).toHaveBeenCalledWith('"path/to/go" unleash --ci-output "/my runner/out"', [], {
+      ignoreReturnCode: true,
+    })
   })
 
   it('skips --ci-output before Gremlins 0.8.0', async () => {
@@ -149,9 +146,7 @@ describe('gremlins', () => {
     expect(exec).toHaveBeenCalledWith('"path/to/go" unleash', [], {
       ignoreReturnCode: true,
     })
-    expect(core.info).toHaveBeenCalledWith(
-      expect.stringContaining('GITHUB_OUTPUT')
-    )
+    expect(core.info).toHaveBeenCalledWith(expect.stringContaining('GITHUB_OUTPUT'))
   })
 
   it('fails with the exit code and a link to the exit code reference', async () => {

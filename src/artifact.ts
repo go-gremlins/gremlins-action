@@ -13,11 +13,13 @@
  *    See the License for the specific language governing permissions and
  *    limitations under the License.
  */
-import * as core from '@actions/core'
-import { cacheDir, downloadTool, extractTar, find } from '@actions/tool-cache'
+
 import { createHash } from 'crypto'
 import { readFile } from 'fs/promises'
 import * as path from 'path'
+
+import * as core from '@actions/core'
+import { cacheDir, downloadTool, extractTar, find } from '@actions/tool-cache'
 
 import { Context } from './context'
 import { Version } from './version'
@@ -44,16 +46,8 @@ export class Artifact {
 
       return path.join(cached, this.getToolName(platform))
     }
-    const gremlinsExtractedFolder = await this.extractToFolder(
-      release,
-      filename
-    )
-    const cachedPath = await cacheDir(
-      gremlinsExtractedFolder,
-      TOOL_NAME,
-      release,
-      arch
-    )
+    const gremlinsExtractedFolder = await this.extractToFolder(release, filename)
+    const cachedPath = await cacheDir(gremlinsExtractedFolder, TOOL_NAME, release, arch)
     core.info('Added gremlins to the cache')
 
     const exePath = path.join(cachedPath, this.getToolName(platform))
@@ -65,19 +59,12 @@ export class Artifact {
     return exePath
   }
 
-  private async extractToFolder(
-    release: string,
-    filename: string
-  ): Promise<string> {
+  private async extractToFolder(release: string, filename: string): Promise<string> {
     const baseUrl = `${DOWNLOAD_URL}/v${release}`
     const url = `${baseUrl}/${filename}`
     const gremlinsPath = await downloadTool(url)
     core.info(`Downloaded from ${url}`)
-    await this.verifyChecksum(
-      gremlinsPath,
-      filename,
-      `${baseUrl}/checksums.txt`
-    )
+    await this.verifyChecksum(gremlinsPath, filename, `${baseUrl}/checksums.txt`)
     const gremlinsExtractedFolder = await extractTar(gremlinsPath)
     core.debug(`Extracted to ${gremlinsExtractedFolder}`)
 
@@ -101,9 +88,7 @@ export class Artifact {
       .update(await readFile(archivePath))
       .digest('hex')
     if (actual !== expected.toLowerCase()) {
-      throw new Error(
-        `checksum mismatch for ${filename}: expected ${expected}, got ${actual}`
-      )
+      throw new Error(`checksum mismatch for ${filename}: expected ${expected}, got ${actual}`)
     }
     core.info(`Verified ${filename} against checksums.txt`)
   }
