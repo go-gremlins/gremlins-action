@@ -2,8 +2,9 @@
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
-    /* ncc bundles the sources, so imports don't need Node's explicit .js extensions. */
+    /* Rolldown bundles the sources, so imports don't need Node's explicit .js extensions. */
     "moduleResolution": "bundler",
+    "moduleDetection": "force",
     "noEmit": true,
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
@@ -12,5 +13,5 @@
     "resolveJsonModule": true,
     "types": ["node"]
   },
-  "include": ["src", "__tests__"]
+  "include": ["src", "__tests__", "build", "rolldown.config.ts"]
 }

@@ -16,7 +16,7 @@ npm ci                # install
 npm test              # vitest with coverage
 npm run lint          # oxlint (type-aware)
 npm run format        # oxfmt
-npm run package       # bundle src/ into dist/ with ncc
+npm run package       # bundle src/ into dist/ with Rolldown
 npm run all           # typecheck + format + lint + package + test
 ```
 
@@ -24,8 +24,11 @@ npm run all           # typecheck + format + lint + package + test
 
 ```text
 action.yaml   - inputs and runtime (node24, dist/index.js)
+rolldown.config.ts - bundles src/ into dist/
+build/        - Rolldown plugin that writes dist/licenses.txt
 src/
-  main.ts     - entry point; wires the pieces and reports failure
+  index.ts    - entry point; turns on source maps, then loads main
+  main.ts     - wires the pieces and reports failure
   context.ts  - inputs, platform and arch mapped to Gremlins' archive names
   version.ts  - release lookup via the GitHub API (latest, tag, semver range)
   artifact.ts - download, extract and tool-cache the binary
