@@ -58,6 +58,7 @@ describe('TestMapCache', () => {
     vi.stubEnv('GITHUB_RUN_ATTEMPT', '1')
     vi.stubEnv('GITHUB_JOB', 'mutation')
     vi.stubEnv('GREMLINS_CACHE_DIR', undefined)
+    vi.stubEnv('GREMLINS_UNLEASH_TEST_MAP_DIR', undefined)
     when(context.getInputs()).thenReturn(inputs(true))
     when(context.platform()).thenReturn('linux')
     when(context.arch()).thenReturn('amd64')
@@ -123,6 +124,62 @@ describe('TestMapCache', () => {
     await newCache().restore()
 
     expect(vi.mocked(cache.restoreCache).mock.calls[0][0]).toEqual([path.join(workdir, 'gc')])
+  })
+
+  it('ignores GREMLINS_UNLEASH_TEST_MAP_DIR below Gremlins 0.10.0', async () => {
+    vi.stubEnv('GREMLINS_UNLEASH_TEST_MAP_DIR', path.join(runnerTemp, 'own'))
+    when(version.getRaw()).thenResolve('0.9.2')
+
+    await newCache().restore()
+
+    expect(vi.mocked(cache.restoreCache).mock.calls[0][0]).toEqual([defaultDir()])
+    expect(process.env.GREMLINS_CACHE_DIR).toBe(defaultDir())
+  })
+
+  describe('from Gremlins 0.10.0', () => {
+    beforeEach(() => {
+      when(version.getRaw()).thenResolve('v0.10.0')
+    })
+
+    it('sets GREMLINS_UNLEASH_TEST_MAP_DIR only', async () => {
+      await newCache().restore()
+
+      expect(vi.mocked(cache.restoreCache).mock.calls[0][0]).toEqual([defaultDir()])
+      expect(process.env.GREMLINS_UNLEASH_TEST_MAP_DIR).toBe(defaultDir())
+      expect(process.env.GREMLINS_CACHE_DIR).toBeUndefined()
+    })
+
+    it('caches a workflow-set GREMLINS_UNLEASH_TEST_MAP_DIR, relative to workdir', async () => {
+      vi.stubEnv('GREMLINS_UNLEASH_TEST_MAP_DIR', 'maps')
+
+      await newCache().restore()
+
+      const own = path.join(workdir, 'maps')
+      expect(vi.mocked(cache.restoreCache).mock.calls[0][0]).toEqual([own])
+      expect(process.env.GREMLINS_UNLEASH_TEST_MAP_DIR).toBe(own)
+    })
+
+    // Gremlins then warns the workflow's author to rename it.
+    it('keeps a workflow-set GREMLINS_CACHE_DIR under its own name', async () => {
+      const own = path.join(runnerTemp, 'own')
+      vi.stubEnv('GREMLINS_CACHE_DIR', own)
+
+      await newCache().restore()
+
+      expect(vi.mocked(cache.restoreCache).mock.calls[0][0]).toEqual([own])
+      expect(process.env.GREMLINS_CACHE_DIR).toBe(own)
+      expect(process.env.GREMLINS_UNLEASH_TEST_MAP_DIR).toBeUndefined()
+    })
+
+    it('caches the new directory when the workflow sets both, as Gremlins does', async () => {
+      const own = path.join(runnerTemp, 'new')
+      vi.stubEnv('GREMLINS_CACHE_DIR', path.join(runnerTemp, 'old'))
+      vi.stubEnv('GREMLINS_UNLEASH_TEST_MAP_DIR', own)
+
+      await newCache().restore()
+
+      expect(vi.mocked(cache.restoreCache).mock.calls[0][0]).toEqual([own])
+    })
   })
 
   it('warns and skips below Gremlins 0.9.0', async () => {

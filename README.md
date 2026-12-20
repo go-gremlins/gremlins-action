@@ -141,11 +141,20 @@ lines. Building it is slow, and every CI runner starts without one. Set
 ```
 
 The action restores the map before the run and saves it after, even when the
-run fails its thresholds. It points `GREMLINS_CACHE_DIR` at
-`$RUNNER_TEMP/gremlins-cache`, or caches your own `GREMLINS_CACHE_DIR` if the
-workflow sets it. The variable takes precedence over a `cache-dir` set in
-`.gremlins.yaml`, so with `cache: true` Gremlins keeps its caches in the cached
-directory. Pull requests restore maps saved on their base branch, so
+run fails its thresholds. It points `GREMLINS_UNLEASH_TEST_MAP_DIR` at
+`$RUNNER_TEMP/gremlins-cache`, or caches your own directory if the workflow
+sets that variable. The variable takes precedence over an
+`unleash.test-map-dir` set in `.gremlins.yaml`, so with `cache: true` Gremlins
+keeps its map in the cached directory. Don't pass `--test-map-dir` in `args`
+with `cache: true`: the flag wins over the variable, and the action would cache
+the wrong directory.
+
+Before Gremlins 0.10.0 the variable is `GREMLINS_CACHE_DIR` and the key
+`cache-dir`. The action sets the variable your Gremlins version reads. If your
+workflow sets `GREMLINS_CACHE_DIR`, the action still caches that directory, and
+Gremlins 0.10.0 or later warns you to rename it.
+
+Pull requests restore maps saved on their base branch, so
 runs on `main` warm the cache for every pull request.
 
 Each run saves a new cache entry, and GitHub evicts the oldest once the
@@ -183,11 +192,12 @@ job when mutation testing results are too low, pass Gremlins' thresholds in
 ```yaml
     - uses: go-gremlins/gremlins-action@v2
       with:
-        args: --threshold-efficacy 80 --threshold-mcover 70
+        args: --threshold-efficacy 80 --threshold-mutant-coverage 70
 ```
 
 Gremlins exits with an error when test efficacy or mutant coverage (in
-percent) is below the given value.
+percent) is below the given value. Before Gremlins 0.10.0,
+`--threshold-mutant-coverage` is called `--threshold-mcover`.
 
 Timed out and errored mutants count toward neither, so a run can pass
 with mutants the tests never judged. To fail on them too, use `--fail-on`
