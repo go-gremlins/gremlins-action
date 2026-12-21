@@ -60543,6 +60543,9 @@ function saveCacheV2(paths_1, key_1, options_1) {
 }
 // src/cache.ts
 const CACHE_DIR_SINCE = "0.9.0";
+const CACHE_DIR = "GREMLINS_CACHE_DIR";
+const TEST_MAP_DIR_SINCE = "0.10.0";
+const TEST_MAP_DIR = "GREMLINS_UNLEASH_TEST_MAP_DIR";
 const KEY_PREFIX = "gremlins-testmap";
 const NO_GO_SUM = "nogosum";
 /**
@@ -60559,16 +60562,17 @@ var TestMapCache = class {
 		this.version = version;
 	}
 	/**
-	* Points GREMLINS_CACHE_DIR at the cached directory and restores the most
-	* recent map saved for this OS, arch and go.sum.
+	* Points Gremlins at the cached directory, through the variable its version
+	* reads, and restores the most recent map saved for this OS, arch and go.sum.
 	*/
 	async restore() {
 		try {
 			const { cache: enabled, workdir } = this.ctx.getInputs();
 			if (!enabled || !await this.canCache()) return;
 			const prefix = this.keyPrefix(workdir);
-			const dir = cacheDir(workdir);
-			process.env.GREMLINS_CACHE_DIR = dir;
+			const variable = dirVariable(await this.version.getRaw());
+			const dir = cacheDir(variable, workdir);
+			process.env[variable] = dir;
 			this.target = {
 				dir,
 				key: `${prefix}${runSuffix()}`
@@ -60607,8 +60611,12 @@ var TestMapCache = class {
 		return `${KEY_PREFIX}-${this.ctx.platform()}-${this.ctx.arch()}-${goSumHash(workdir)}-`;
 	}
 };
-function cacheDir(workdir) {
-	const own = process.env.GREMLINS_CACHE_DIR;
+function dirVariable(release) {
+	if (import_semver.lt(release, TEST_MAP_DIR_SINCE)) return CACHE_DIR;
+	return process.env[CACHE_DIR] && !process.env[TEST_MAP_DIR] ? CACHE_DIR : TEST_MAP_DIR;
+}
+function cacheDir(variable, workdir) {
+	const own = process.env[variable];
 	if (own) return path$1.resolve(workdir || ".", own);
 	return path$1.join(process.env.RUNNER_TEMP || os.tmpdir(), "gremlins-cache");
 }

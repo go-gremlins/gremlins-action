@@ -28,6 +28,10 @@ import { Context } from './context'
 import { Version } from './version'
 
 const CACHE_DIR_SINCE = '0.9.0'
+const CACHE_DIR = 'GREMLINS_CACHE_DIR'
+// Gremlins 0.10.0 renamed the variable, and warns when the old one is set.
+const TEST_MAP_DIR_SINCE = '0.10.0'
+const TEST_MAP_DIR = 'GREMLINS_UNLEASH_TEST_MAP_DIR'
 const KEY_PREFIX = 'gremlins-testmap'
 const NO_GO_SUM = 'nogosum'
 
@@ -51,8 +55,8 @@ export class TestMapCache {
   ) {}
 
   /**
-   * Points GREMLINS_CACHE_DIR at the cached directory and restores the most
-   * recent map saved for this OS, arch and go.sum.
+   * Points Gremlins at the cached directory, through the variable its version
+   * reads, and restores the most recent map saved for this OS, arch and go.sum.
    */
   async restore(): Promise<void> {
     try {
@@ -60,9 +64,10 @@ export class TestMapCache {
       if (!enabled || !(await this.canCache())) return
 
       const prefix = this.keyPrefix(workdir)
-      const dir = cacheDir(workdir)
+      const variable = dirVariable(await this.version.getRaw())
+      const dir = cacheDir(variable, workdir)
       // Gremlins reads it from the environment it inherits from this step.
-      process.env.GREMLINS_CACHE_DIR = dir
+      process.env[variable] = dir
       this.target = { dir, key: `${prefix}${runSuffix()}` }
       await cache.restoreCache([dir], this.target.key, [prefix])
     } catch (error) {
@@ -104,9 +109,16 @@ export class TestMapCache {
   }
 }
 
-// Gremlins runs in workdir, so a relative GREMLINS_CACHE_DIR is relative to it.
-function cacheDir(workdir: string | undefined): string {
-  const own = process.env.GREMLINS_CACHE_DIR
+// The variable that tells this release where to keep the map. When only the old
+// one is set, by the workflow, it stays in use, so Gremlins warns about it.
+function dirVariable(release: string): string {
+  if (semver.lt(release, TEST_MAP_DIR_SINCE)) return CACHE_DIR
+  return process.env[CACHE_DIR] && !process.env[TEST_MAP_DIR] ? CACHE_DIR : TEST_MAP_DIR
+}
+
+// Gremlins runs in workdir, so a relative directory is relative to it.
+function cacheDir(variable: string, workdir: string | undefined): string {
+  const own = process.env[variable]
   if (own) return path.resolve(workdir || '.', own)
   return path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'gremlins-cache')
 }
