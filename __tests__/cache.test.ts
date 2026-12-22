@@ -41,7 +41,6 @@ describe('TestMapCache', () => {
     version: 'latest',
     args: undefined,
     workdir,
-    token: '',
     cache: cacheOn,
   })
 

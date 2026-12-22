@@ -65,7 +65,6 @@ describe('gremlins', () => {
       workdir: undefined,
       args: '--tags="tag1,tag2" --silent',
       version: '1.2.3',
-      token: '',
       cache: false,
     })
 
@@ -84,7 +83,6 @@ describe('gremlins', () => {
       workdir: 'test/dir',
       args: undefined,
       version: '1.2.3',
-      token: '',
       cache: false,
     })
 
@@ -104,7 +102,6 @@ describe('gremlins', () => {
       workdir: undefined,
       args: '--silent',
       version: '0.8.0',
-      token: '',
       cache: false,
     })
 

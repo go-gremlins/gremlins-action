@@ -60678,7 +60678,6 @@ var Context = class {
 		const version = getInput("version");
 		const args = getInput("args");
 		const workdir = getInput("workdir");
-		const token = getInput("token");
 		const cache = getBooleanInput("cache");
 		debug(`Received version ${version}.`);
 		debug(`Received flags ${args}.`);
@@ -60687,7 +60686,6 @@ var Context = class {
 			version,
 			args,
 			workdir,
-			token,
 			cache
 		};
 	}

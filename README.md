@@ -50,14 +50,14 @@ release's `checksums.txt` and fails the step if the SHA-256 does not match.
 | `version`**¹** | `string` | `latest`       | Gremlins version to use       |
 | `args`         | `string` |                | Flags for `gremlins unleash`  |
 | `workdir`      | `string` | `.`            | Working dir, relative to root |
-| `token`**²**   | `string` | `github.token` | Token for the GitHub API      |
+| `token`**²**   | `string` |                | Deprecated, ignored           |
 | `cache`**³**   | `bool`   | `false`        | Cache the test map            |
 
 > **¹** Can be `latest`, a fixed version like `v0.1.2` or `0.1.2`, or a semver
 > range like `~0.2`, which resolves to the newest matching release (e.g. `v0.2.2`).
 >
-> **²** Used to look up Gremlins releases. Authenticated requests avoid the low
-> rate limit GitHub applies to anonymous API calls.
+> **²** The action resolves and downloads Gremlins from github.com without a
+> token, on GitHub Enterprise too. Runners need to reach github.com.
 >
 > **³** Needs Gremlins 0.9.0 or newer. See [Caching the test map](#caching-the-test-map).
 

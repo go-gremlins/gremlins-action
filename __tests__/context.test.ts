@@ -87,7 +87,6 @@ describe('platform', () => {
       version: 'test',
       args: 'test',
       workdir: 'test',
-      token: 'test',
       cache: true,
     })
   })
