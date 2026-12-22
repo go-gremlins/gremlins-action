@@ -22,7 +22,6 @@ interface Inputs {
   version: string
   args: string | undefined
   workdir: string | undefined
-  token: string
   cache: boolean
 }
 
@@ -73,12 +72,11 @@ export class Context {
     const version: string = core.getInput('version')
     const args: string = core.getInput('args')
     const workdir: string = core.getInput('workdir')
-    const token: string = core.getInput('token')
     const cache: boolean = core.getBooleanInput('cache')
     core.debug(`Received version ${version}.`)
     core.debug(`Received flags ${args}.`)
     core.debug(`Received workdir ${workdir}`)
 
-    return { version, args, workdir, token, cache }
+    return { version, args, workdir, cache }
   }
 }

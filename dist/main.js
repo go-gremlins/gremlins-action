@@ -20016,7 +20016,7 @@ var Artifact = class {
 			info("Added gremlins to the path");
 			return path$1.join(cached, this.getToolName(platform));
 		}
-		const cachedPath = await cacheDir$1(await this.extractToFolder(release, filename), TOOL_NAME, release, arch);
+		const cachedPath = await cacheDir$1(await this.extractToFolder(release, filename, platform, arch), TOOL_NAME, release, arch);
 		info("Added gremlins to the cache");
 		const exePath = path$1.join(cachedPath, this.getToolName(platform));
 		addPath(cachedPath);
@@ -20024,15 +20024,23 @@ var Artifact = class {
 		info(`Successfully setup Gremlins version ${release}`);
 		return exePath;
 	}
-	async extractToFolder(release, filename) {
+	async extractToFolder(release, filename, platform, arch) {
 		const baseUrl = `${DOWNLOAD_URL}/v${release}`;
 		const url = `${baseUrl}/${filename}`;
-		const gremlinsPath = await downloadTool(url);
+		const gremlinsPath = await this.downloadArchive(url, release, platform, arch);
 		info(`Downloaded from ${url}`);
 		await this.verifyChecksum(gremlinsPath, filename, `${baseUrl}/checksums.txt`);
 		const gremlinsExtractedFolder = await extractTar$1(gremlinsPath);
 		debug(`Extracted to ${gremlinsExtractedFolder}`);
 		return gremlinsExtractedFolder;
+	}
+	async downloadArchive(url, release, platform, arch) {
+		try {
+			return await downloadTool(url);
+		} catch (error) {
+			if (error instanceof HTTPError && error.httpStatusCode === 404) throw new Error(`Cannot find Gremlins ${release} for ${platform}/${arch}: ${url}`, { cause: error });
+			throw error;
+		}
 	}
 	async verifyChecksum(archivePath, filename, checksumsUrl) {
 		const expected = (await readFile(await downloadTool(checksumsUrl), "utf8")).split(/\r?\n/).map((line) => line.trim().split(/\s+/)).find(([, name]) => name === filename)?.[0];
@@ -60670,7 +60678,6 @@ var Context = class {
 		const version = getInput("version");
 		const args = getInput("args");
 		const workdir = getInput("workdir");
-		const token = getInput("token");
 		const cache = getBooleanInput("cache");
 		debug(`Received version ${version}.`);
 		debug(`Received flags ${args}.`);
@@ -60679,7 +60686,6 @@ var Context = class {
 			version,
 			args,
 			workdir,
-			token,
 			cache
 		};
 	}
@@ -60728,20 +60734,10 @@ var Gremlins = class {
 	}
 };
 // src/version.ts
-const RELEASES_URL = `https://api.github.com/repos/go-gremlins/gremlins/releases`;
+const REPO_URL = "https://github.com/go-gremlins/gremlins";
+const LATEST_URL = `${REPO_URL}/releases/latest`;
+const REFS_URL = `${REPO_URL}.git/info/refs?service=git-upload-pack`;
 const USER_AGENT = "gremlins-action";
-/**
-* Creates a client for the GitHub API. An empty token sends anonymous
-* requests, which are subject to a much lower rate limit.
-*/
-function githubClient(token) {
-	const handlers = token ? [new BearerCredentialHandler(token)] : [];
-	return new HttpClient(USER_AGENT, handlers);
-}
-/** Returns the `rel="next"` URL of a GitHub `Link` header, if any. */
-function nextPageUrl(link) {
-	return link?.match(/<([^>]+)>;\s*rel="next"/)?.[1];
-}
 var Version = class {
 	version;
 	httpClient;
@@ -60761,43 +60757,47 @@ var Version = class {
 	}
 	async getRelease(version) {
 		if (!import_semver.valid(version)) return await this.resolveVersion(version);
-		const url = `${RELEASES_URL}/tags/v${import_semver.valid(version)}`;
-		const res = await this.httpClient.getJson(url);
-		if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) throw Error(`Cannot find Gremlins release ${version}`);
-		return res?.result?.tag_name;
+		return `v${import_semver.valid(version)}`;
 	}
 	async resolveVersion(version) {
 		if (version === "latest" || version === "") return await this.getLatestTag();
-		const allTags = await this.getAllTags();
-		const v = import_semver.maxSatisfying(allTags, version);
-		if (!v) throw Error(`Impossible to find version ${version}`);
-		return v;
+		const matching = (await this.getAllTags()).filter((tag) => import_semver.satisfies(tag, version));
+		for (const tag of import_semver.rsort(matching)) if (await this.isPublished(tag)) return tag;
+		throw Error(`Impossible to find version ${version}`);
+	}
+	async isPublished(tag) {
+		const res = await this.httpClient.head(`${REPO_URL}/releases/download/${tag}/checksums.txt`);
+		await res.readBody();
+		return res.message.statusCode !== 404;
 	}
 	async getLatestTag() {
-		const url = `${RELEASES_URL}/latest`;
-		const res = await this.httpClient.getJson(url);
+		const res = await this.getLatestRelease();
 		if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) throw Error("Cannot find Gremlins releases.");
 		if (!import_semver.valid(res.result.tag_name)) throw Error("Impossible to find latest release.");
 		return res.result.tag_name;
 	}
-	async getAllTags() {
-		const tags = [];
-		let url = `${RELEASES_URL}?per_page=100`;
-		while (url) {
-			const res = await this.httpClient.getJson(url);
-			if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) throw Error("Cannot find Gremlins releases.");
-			tags.push(...res.result.map((value) => value.tag_name));
-			url = nextPageUrl(res.headers.link);
+	async getLatestRelease() {
+		try {
+			return await this.httpClient.getJson(LATEST_URL);
+		} catch (error) {
+			if (error instanceof HttpClientError) throw new Error("Cannot find Gremlins releases.", { cause: error });
+			throw error;
 		}
-		return tags;
+	}
+	async getAllTags() {
+		const res = await this.httpClient.get(REFS_URL);
+		const refs = await res.readBody();
+		const status = res.message.statusCode ?? 0;
+		if (status < 200 || status >= 300) throw Error("Cannot find Gremlins releases.");
+		return [...refs.matchAll(/refs\/tags\/([^\s^]+)$/gm)].map(([, tag]) => tag);
 	}
 };
 // src/main.ts
 async function run() {
 	try {
 		const context = new Context();
-		const { version, token } = context.getInputs();
-		const v = new Version(version, githubClient(token));
+		const { version } = context.getInputs();
+		const v = new Version(version);
 		const gremlins = new Gremlins(context, new Artifact(context, v), v);
 		const cache = new TestMapCache(context, v);
 		await cache.restore();
