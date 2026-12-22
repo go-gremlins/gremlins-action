@@ -22,6 +22,7 @@ import * as core from '@actions/core'
 import { HTTPError, cacheDir, downloadTool, extractTar, find } from '@actions/tool-cache'
 
 import { Context } from './context'
+import { verifySignature } from './signature'
 import { Version } from './version'
 
 const TOOL_NAME = 'gremlins'
@@ -69,7 +70,7 @@ export class Artifact {
     const url = `${baseUrl}/${filename}`
     const gremlinsPath = await this.downloadArchive(url, release, platform, arch)
     core.info(`Downloaded from ${url}`)
-    await this.verifyChecksum(gremlinsPath, filename, `${baseUrl}/checksums.txt`)
+    await this.verifyChecksum(gremlinsPath, filename, release, `${baseUrl}/checksums.txt`)
     const gremlinsExtractedFolder = await extractTar(gremlinsPath)
     core.debug(`Extracted to ${gremlinsExtractedFolder}`)
 
@@ -98,10 +99,13 @@ export class Artifact {
   private async verifyChecksum(
     archivePath: string,
     filename: string,
+    release: string,
     checksumsUrl: string
   ): Promise<void> {
-    const checksums = await readFile(await downloadTool(checksumsUrl), 'utf8')
+    const checksums = await readFile(await downloadTool(checksumsUrl))
+    await verifySignature(checksums, release, checksumsUrl)
     const expected = checksums
+      .toString('utf8')
       .split(/\r?\n/)
       .map((line) => line.trim().split(/\s+/))
       .find(([, name]) => name === filename)?.[0]
