@@ -20016,7 +20016,7 @@ var Artifact = class {
 			info("Added gremlins to the path");
 			return path$1.join(cached, this.getToolName(platform));
 		}
-		const cachedPath = await cacheDir$1(await this.extractToFolder(release, filename), TOOL_NAME, release, arch);
+		const cachedPath = await cacheDir$1(await this.extractToFolder(release, filename, platform, arch), TOOL_NAME, release, arch);
 		info("Added gremlins to the cache");
 		const exePath = path$1.join(cachedPath, this.getToolName(platform));
 		addPath(cachedPath);
@@ -20024,15 +20024,23 @@ var Artifact = class {
 		info(`Successfully setup Gremlins version ${release}`);
 		return exePath;
 	}
-	async extractToFolder(release, filename) {
+	async extractToFolder(release, filename, platform, arch) {
 		const baseUrl = `${DOWNLOAD_URL}/v${release}`;
 		const url = `${baseUrl}/${filename}`;
-		const gremlinsPath = await downloadTool(url);
+		const gremlinsPath = await this.downloadArchive(url, release, platform, arch);
 		info(`Downloaded from ${url}`);
 		await this.verifyChecksum(gremlinsPath, filename, `${baseUrl}/checksums.txt`);
 		const gremlinsExtractedFolder = await extractTar$1(gremlinsPath);
 		debug(`Extracted to ${gremlinsExtractedFolder}`);
 		return gremlinsExtractedFolder;
+	}
+	async downloadArchive(url, release, platform, arch) {
+		try {
+			return await downloadTool(url);
+		} catch (error) {
+			if (error instanceof HTTPError && error.httpStatusCode === 404) throw new Error(`Cannot find Gremlins ${release} for ${platform}/${arch}: ${url}`, { cause: error });
+			throw error;
+		}
 	}
 	async verifyChecksum(archivePath, filename, checksumsUrl) {
 		const expected = (await readFile(await downloadTool(checksumsUrl), "utf8")).split(/\r?\n/).map((line) => line.trim().split(/\s+/)).find(([, name]) => name === filename)?.[0];

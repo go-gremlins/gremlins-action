@@ -19,7 +19,7 @@ import { readFile } from 'fs/promises'
 import * as path from 'path'
 
 import * as core from '@actions/core'
-import { cacheDir, downloadTool, extractTar, find } from '@actions/tool-cache'
+import { HTTPError, cacheDir, downloadTool, extractTar, find } from '@actions/tool-cache'
 
 import { Context } from './context'
 import { Version } from './version'
@@ -46,7 +46,7 @@ export class Artifact {
 
       return path.join(cached, this.getToolName(platform))
     }
-    const gremlinsExtractedFolder = await this.extractToFolder(release, filename)
+    const gremlinsExtractedFolder = await this.extractToFolder(release, filename, platform, arch)
     const cachedPath = await cacheDir(gremlinsExtractedFolder, TOOL_NAME, release, arch)
     core.info('Added gremlins to the cache')
 
@@ -59,16 +59,40 @@ export class Artifact {
     return exePath
   }
 
-  private async extractToFolder(release: string, filename: string): Promise<string> {
+  private async extractToFolder(
+    release: string,
+    filename: string,
+    platform: string,
+    arch: string
+  ): Promise<string> {
     const baseUrl = `${DOWNLOAD_URL}/v${release}`
     const url = `${baseUrl}/${filename}`
-    const gremlinsPath = await downloadTool(url)
+    const gremlinsPath = await this.downloadArchive(url, release, platform, arch)
     core.info(`Downloaded from ${url}`)
     await this.verifyChecksum(gremlinsPath, filename, `${baseUrl}/checksums.txt`)
     const gremlinsExtractedFolder = await extractTar(gremlinsPath)
     core.debug(`Extracted to ${gremlinsExtractedFolder}`)
 
     return gremlinsExtractedFolder
+  }
+
+  // A pinned version is not looked up first, so this is where a missing one shows.
+  private async downloadArchive(
+    url: string,
+    release: string,
+    platform: string,
+    arch: string
+  ): Promise<string> {
+    try {
+      return await downloadTool(url)
+    } catch (error) {
+      if (error instanceof HTTPError && error.httpStatusCode === 404) {
+        throw new Error(`Cannot find Gremlins ${release} for ${platform}/${arch}: ${url}`, {
+          cause: error,
+        })
+      }
+      throw error
+    }
   }
 
   private async verifyChecksum(

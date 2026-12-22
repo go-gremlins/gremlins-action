@@ -20,7 +20,7 @@ import * as os from 'os'
 import * as path from 'path'
 
 import { addPath } from '@actions/core'
-import { cacheDir, downloadTool, extractTar, find } from '@actions/tool-cache'
+import { HTTPError, cacheDir, downloadTool, extractTar, find } from '@actions/tool-cache'
 import { instance, mock, reset, when } from 'ts-mockito'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -28,7 +28,14 @@ import { Artifact } from '../src/artifact'
 import { Context } from '../src/context'
 import { Version } from '../src/version'
 
-vi.mock('@actions/tool-cache')
+// Automocking would drop the status code HTTPError carries.
+vi.mock('@actions/tool-cache', async (importOriginal) => ({
+  HTTPError: (await importOriginal<typeof import('@actions/tool-cache')>()).HTTPError,
+  cacheDir: vi.fn(),
+  downloadTool: vi.fn(),
+  extractTar: vi.fn(),
+  find: vi.fn(),
+}))
 vi.mock('@actions/core')
 
 const WANT_TOOL_NAME = 'gremlins'
@@ -163,6 +170,23 @@ describe('artifact', () => {
 
     await expect(newArtifact().getExePath()).rejects.toThrow('404')
     expect(mockExtractTar).not.toHaveBeenCalled()
+  })
+
+  it('names the version, platform and URL when the archive does not exist', async () => {
+    when(context.platform()).thenReturn('linux')
+    mockDownTool.mockRejectedValue(new HTTPError(404))
+
+    await expect(newArtifact().getExePath()).rejects.toThrow(
+      `Cannot find Gremlins ${WANT_VERSION} for linux/${WANT_ARCH}: ${WANT_ARTIFACT_BASE_URL}/${linuxFilename}`
+    )
+  })
+
+  it('passes other download errors through', async () => {
+    when(context.platform()).thenReturn('linux')
+    const error = new HTTPError(503)
+    mockDownTool.mockRejectedValue(error)
+
+    await expect(newArtifact().getExePath()).rejects.toBe(error)
   })
 
   it('accepts uppercase hashes and CRLF line endings', async () => {
