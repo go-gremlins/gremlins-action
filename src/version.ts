@@ -78,13 +78,22 @@ export class Version {
       return await this.getLatestTag()
     }
 
-    const allTags = await this.getAllTags()
-    const v = semver.maxSatisfying(allTags, version)
-    if (!v) {
-      throw Error(`Impossible to find version ${version}`)
+    const matching = (await this.getAllTags()).filter((tag) => semver.satisfies(tag, version))
+    for (const tag of semver.rsort(matching)) {
+      if (await this.isPublished(tag)) {
+        return tag
+      }
     }
 
-    return v
+    throw Error(`Impossible to find version ${version}`)
+  }
+
+  // A tag is pushed before its release is published, and has no files until then.
+  private async isPublished(tag: string): Promise<boolean> {
+    const res = await this.httpClient.head(`${REPO_URL}/releases/download/${tag}/checksums.txt`)
+    await res.readBody()
+
+    return res.message.statusCode !== 404
   }
 
   private async getLatestTag(): Promise<string> {

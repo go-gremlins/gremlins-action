@@ -61,6 +61,13 @@ describe('version', () => {
     } as httpm.HttpClientResponse)
   }
 
+  function mockChecksums(tag: string, statusCode: number): void {
+    when(httpClientMock.head(`${RELEASES}/download/${tag}/checksums.txt`)).thenResolve({
+      message: { statusCode },
+      readBody: async () => '',
+    } as httpm.HttpClientResponse)
+  }
+
   it('returns latest release', async () => {
     when(httpClientMock.getJson(`${RELEASES}/latest`)).thenResolve(
       response(200, SINGLE_RELEASE_RESPONSE)
@@ -134,8 +141,34 @@ describe('version', () => {
     ['>=0.2', 'v0.10.0'],
   ])('resolves the range %s to %s', async (range, want) => {
     mockRefs(200, REFS_BODY)
+    mockChecksums(want, 200)
 
     expect(await new Version(range, instance(httpClientMock)).get()).toEqual(want)
+  })
+
+  it('skips a tag whose release is not published yet', async () => {
+    mockRefs(200, REFS_BODY)
+    mockChecksums('v0.10.0', 404)
+    mockChecksums('v0.9.2', 200)
+
+    expect(await new Version('>=0.2', instance(httpClientMock)).get()).toEqual('v0.9.2')
+  })
+
+  it('throws when no tag in the range is published', async () => {
+    mockRefs(200, REFS_BODY)
+    mockChecksums('v0.6.0', 404)
+
+    await expect(new Version('~0.6', instance(httpClientMock)).get()).rejects.toThrow(
+      'Impossible to find version ~0.6'
+    )
+  })
+
+  it('does not fall back to an older version on a server error', async () => {
+    mockRefs(200, REFS_BODY)
+    mockChecksums('v0.10.0', 503)
+    mockChecksums('v0.9.2', 200)
+
+    expect(await new Version('>=0.2', instance(httpClientMock)).get()).toEqual('v0.10.0')
   })
 
   it.each([

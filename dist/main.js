@@ -60761,10 +60761,14 @@ var Version = class {
 	}
 	async resolveVersion(version) {
 		if (version === "latest" || version === "") return await this.getLatestTag();
-		const allTags = await this.getAllTags();
-		const v = import_semver.maxSatisfying(allTags, version);
-		if (!v) throw Error(`Impossible to find version ${version}`);
-		return v;
+		const matching = (await this.getAllTags()).filter((tag) => import_semver.satisfies(tag, version));
+		for (const tag of import_semver.rsort(matching)) if (await this.isPublished(tag)) return tag;
+		throw Error(`Impossible to find version ${version}`);
+	}
+	async isPublished(tag) {
+		const res = await this.httpClient.head(`${REPO_URL}/releases/download/${tag}/checksums.txt`);
+		await res.readBody();
+		return res.message.statusCode !== 404;
 	}
 	async getLatestTag() {
 		const res = await this.getLatestRelease();
