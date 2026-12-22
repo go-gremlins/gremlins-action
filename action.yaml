@@ -43,6 +43,8 @@ outputs:
     description: 'Errored mutants (Gremlins 0.9.0+)'
   mutants-flaky:
     description: 'Flaky mutants (Gremlins 0.9.0+)'
+  mutants-equivalent:
+    description: 'Equivalent mutants, with --detect-equivalent (Gremlins 0.11.0+)'
   mutants-skipped:
     description: 'Skipped mutants (Gremlins 0.9.0+)'
   mutants-runnable:
