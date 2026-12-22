@@ -60736,20 +60736,10 @@ var Gremlins = class {
 	}
 };
 // src/version.ts
-const RELEASES_URL = `https://api.github.com/repos/go-gremlins/gremlins/releases`;
+const REPO_URL = "https://github.com/go-gremlins/gremlins";
+const LATEST_URL = `${REPO_URL}/releases/latest`;
+const REFS_URL = `${REPO_URL}.git/info/refs?service=git-upload-pack`;
 const USER_AGENT = "gremlins-action";
-/**
-* Creates a client for the GitHub API. An empty token sends anonymous
-* requests, which are subject to a much lower rate limit.
-*/
-function githubClient(token) {
-	const handlers = token ? [new BearerCredentialHandler(token)] : [];
-	return new HttpClient(USER_AGENT, handlers);
-}
-/** Returns the `rel="next"` URL of a GitHub `Link` header, if any. */
-function nextPageUrl(link) {
-	return link?.match(/<([^>]+)>;\s*rel="next"/)?.[1];
-}
 var Version = class {
 	version;
 	httpClient;
@@ -60769,10 +60759,7 @@ var Version = class {
 	}
 	async getRelease(version) {
 		if (!import_semver.valid(version)) return await this.resolveVersion(version);
-		const url = `${RELEASES_URL}/tags/v${import_semver.valid(version)}`;
-		const res = await this.httpClient.getJson(url);
-		if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) throw Error(`Cannot find Gremlins release ${version}`);
-		return res?.result?.tag_name;
+		return `v${import_semver.valid(version)}`;
 	}
 	async resolveVersion(version) {
 		if (version === "latest" || version === "") return await this.getLatestTag();
@@ -60782,30 +60769,25 @@ var Version = class {
 		return v;
 	}
 	async getLatestTag() {
-		const url = `${RELEASES_URL}/latest`;
-		const res = await this.httpClient.getJson(url);
+		const res = await this.httpClient.getJson(LATEST_URL);
 		if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) throw Error("Cannot find Gremlins releases.");
 		if (!import_semver.valid(res.result.tag_name)) throw Error("Impossible to find latest release.");
 		return res.result.tag_name;
 	}
 	async getAllTags() {
-		const tags = [];
-		let url = `${RELEASES_URL}?per_page=100`;
-		while (url) {
-			const res = await this.httpClient.getJson(url);
-			if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) throw Error("Cannot find Gremlins releases.");
-			tags.push(...res.result.map((value) => value.tag_name));
-			url = nextPageUrl(res.headers.link);
-		}
-		return tags;
+		const res = await this.httpClient.get(REFS_URL);
+		const refs = await res.readBody();
+		const status = res.message.statusCode ?? 0;
+		if (status < 200 || status >= 300) throw Error("Cannot find Gremlins releases.");
+		return [...refs.matchAll(/refs\/tags\/([^\s^]+)$/gm)].map(([, tag]) => tag);
 	}
 };
 // src/main.ts
 async function run() {
 	try {
 		const context = new Context();
-		const { version, token } = context.getInputs();
-		const v = new Version(version, githubClient(token));
+		const { version } = context.getInputs();
+		const v = new Version(version);
 		const gremlins = new Gremlins(context, new Artifact(context, v), v);
 		const cache = new TestMapCache(context, v);
 		await cache.restore();

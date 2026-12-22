@@ -30,7 +30,7 @@ src/
   index.ts    - entry point; turns on source maps, then loads main
   main.ts     - wires the pieces and reports failure
   context.ts  - inputs, platform and arch mapped to Gremlins' archive names
-  version.ts  - release lookup via the GitHub API (latest, tag, semver range)
+  version.ts  - release lookup on github.com, no API (latest, exact, semver range)
   artifact.ts - download, extract and tool-cache the binary
   gremlins.ts - runs `gremlins unleash`
 __tests__/    - unit tests (vitest, ts-mockito)

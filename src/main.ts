@@ -20,14 +20,14 @@ import { Artifact } from './artifact'
 import { TestMapCache } from './cache'
 import { Context } from './context'
 import { Gremlins } from './gremlins'
-import { Version, githubClient } from './version'
+import { Version } from './version'
 
 async function run(): Promise<void> {
   try {
     const context = new Context()
-    const { version, token } = context.getInputs()
+    const { version } = context.getInputs()
     // One Version, so the release is looked up once for download and flags.
-    const v = new Version(version, githubClient(token))
+    const v = new Version(version)
     const artifact = new Artifact(context, v)
     const gremlins = new Gremlins(context, artifact, v)
     const cache = new TestMapCache(context, v)

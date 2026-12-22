@@ -14,19 +14,30 @@
  *    limitations under the License.
  */
 
-import * as http from 'http'
-
 import * as httpm from '@actions/http-client'
 import { TypedResponse } from '@actions/http-client/lib/interfaces'
-import { anyString, instance, mock, reset, when } from 'ts-mockito'
+import { anything, instance, mock, reset, verify, when } from 'ts-mockito'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { Version, githubClient } from '../src/version'
-import FULL_RELEASE_RESPONSE from './fixtures/full_releases.json' with { type: 'json' }
+import { Version } from '../src/version'
 import SINGLE_RELEASE_RESPONSE from './fixtures/single_release.json' with { type: 'json' }
 
 describe('version', () => {
-  const RELEASES = 'https://api.github.com/repos/go-gremlins/gremlins/releases'
+  const RELEASES = 'https://github.com/go-gremlins/gremlins/releases'
+  const REFS = 'https://github.com/go-gremlins/gremlins.git/info/refs?service=git-upload-pack'
+  const REFS_BODY = [
+    '001e# service=git-upload-pack',
+    '00000155aaaa HEAD\0multi_ack symref=HEAD:refs/heads/main',
+    '003daaaa refs/heads/main',
+    '003daaaa refs/tags/nightly',
+    '003daaaa refs/tags/v0.10.0',
+    '003daaaa refs/tags/v0.11.0-rc.1',
+    '003daaaa refs/tags/v0.2.2',
+    '003daaaa refs/tags/v0.6.0',
+    '003daaaa refs/tags/v0.6.0^{}',
+    '003daaaa refs/tags/v0.9.2',
+    '0000',
+  ].join('\n')
   const httpClientMock = mock(httpm.HttpClient)
 
   afterEach(() => {
@@ -43,36 +54,12 @@ describe('version', () => {
     }
   }
 
-  function page<T>(result: T, link?: string): TypedResponse<T> {
-    const r = response(200, result)
-    return link ? { ...r, headers: { ...r.headers, link } } : r
+  function mockRefs(statusCode: number, body: string): void {
+    when(httpClientMock.get(REFS)).thenResolve({
+      message: { statusCode },
+      readBody: async () => body,
+    } as httpm.HttpClientResponse)
   }
-
-  it('resolves a range against releases on later pages', async () => {
-    const page2 = `${RELEASES}?per_page=100&page=2`
-    when(httpClientMock.getJson(`${RELEASES}?per_page=100`)).thenResolve(
-      page([{ tag_name: 'v0.7.0' }], `<${page2}>; rel="next", <${page2}>; rel="last"`)
-    )
-    when(httpClientMock.getJson(page2)).thenResolve(
-      page([{ tag_name: 'v0.2.2' }], `<${RELEASES}?per_page=100&page=1>; rel="prev"`)
-    )
-
-    const version = new Version('~0.2', instance(httpClientMock))
-
-    expect(await version.get()).toEqual('v0.2.2')
-  })
-
-  it('throws when a later page of releases fails', async () => {
-    const page2 = `${RELEASES}?per_page=100&page=2`
-    when(httpClientMock.getJson(`${RELEASES}?per_page=100`)).thenResolve(
-      page([{ tag_name: 'v0.7.0' }], `<${page2}>; rel="next"`)
-    )
-    when(httpClientMock.getJson(page2)).thenResolve(response(500, []))
-
-    const version = new Version('~0.7', instance(httpClientMock))
-
-    await expect(version.get()).rejects.toThrow('Cannot find Gremlins releases.')
-  })
 
   it('returns latest release', async () => {
     when(httpClientMock.getJson(`${RELEASES}/latest`)).thenResolve(
@@ -95,66 +82,6 @@ describe('version', () => {
     expect(await version.get()).toEqual('v2.3.4')
   })
 
-  it('returns specific release', async () => {
-    const mockedResponse = response(200, SINGLE_RELEASE_RESPONSE)
-    when(
-      httpClientMock.getJson(
-        'https://api.github.com/repos/go-gremlins/gremlins/releases/tags/v2.3.4'
-      )
-    ).thenResolve(mockedResponse)
-
-    const version = new Version('v2.3.4', instance(httpClientMock))
-    const release = await version.get()
-
-    expect(release).not.toBeNull()
-    expect(release).toEqual('v2.3.4')
-  })
-
-  it('returns specific release when the version has no leading v', async () => {
-    when(httpClientMock.getJson(`${RELEASES}/tags/v2.3.4`)).thenResolve(
-      response(200, SINGLE_RELEASE_RESPONSE)
-    )
-
-    const version = new Version('2.3.4', instance(httpClientMock))
-
-    expect(await version.get()).toEqual('v2.3.4')
-  })
-
-  it('returns max satisfying release, when range is specified', async () => {
-    const mockedResponse = response(200, FULL_RELEASE_RESPONSE)
-    when(httpClientMock.getJson(`${RELEASES}?per_page=100`)).thenResolve(mockedResponse)
-
-    const version = new Version('~2.3', instance(httpClientMock))
-    const release = await version.get()
-
-    expect(release).not.toBeNull()
-    expect(release).toEqual('v2.3.4')
-  })
-
-  it('returns the raw release', async () => {
-    const mockedResponse = response(200, SINGLE_RELEASE_RESPONSE)
-    when(
-      httpClientMock.getJson(
-        'https://api.github.com/repos/go-gremlins/gremlins/releases/tags/v2.3.4'
-      )
-    ).thenResolve(mockedResponse)
-
-    const version = new Version('v2.3.4', instance(httpClientMock))
-    const release = await version.getRaw()
-
-    expect(release).not.toBeNull()
-    expect(release).toEqual('2.3.4')
-  })
-
-  it('throws when range cannot be satisfied', async () => {
-    const mockedResponse = response(200, FULL_RELEASE_RESPONSE)
-    when(httpClientMock.getJson(`${RELEASES}?per_page=100`)).thenResolve(mockedResponse)
-
-    const version = new Version('~100', instance(httpClientMock))
-
-    await expect(version.get()).rejects.toThrow()
-  })
-
   it('throws when latest cannot be matched', async () => {
     when(httpClientMock.getJson(`${RELEASES}/latest`)).thenResolve(
       response(200, { tag_name: 'not valid' })
@@ -165,51 +92,43 @@ describe('version', () => {
     await expect(version.get()).rejects.toThrow('Impossible to find latest release.')
   })
 
-  it('throws when specific release is not found', async () => {
-    const mockedResponse = response(404, [])
-    when(httpClientMock.getJson(anyString())).thenResolve(mockedResponse)
+  it.each([
+    ['a 404', 404],
+    ['a 200 that is not JSON', 200],
+  ])('throws when latest answers with %s', async (_name, status) => {
+    when(httpClientMock.getJson(`${RELEASES}/latest`)).thenResolve(response(status, null))
 
-    const version = new Version('v1.2.3', instance(httpClientMock))
-
-    await expect(version.get()).rejects.toThrow()
+    await expect(new Version('latest', instance(httpClientMock)).get()).rejects.toThrow(
+      'Cannot find Gremlins releases.'
+    )
   })
 
-  it('throws when specific release is not found (raw)', async () => {
-    const mockedResponse = response(404, [])
-    when(httpClientMock.getJson(anyString())).thenResolve(mockedResponse)
+  it.each(['v2.3.4', '2.3.4'])('uses the exact version %s without a request', async (want) => {
+    const version = new Version(want, instance(httpClientMock))
 
-    const version = new Version('v1.2.3', instance(httpClientMock))
-
-    await expect(version.getRaw()).rejects.toThrow()
+    expect(await version.get()).toEqual('v2.3.4')
+    expect(await version.getRaw()).toEqual('2.3.4')
+    verify(httpClientMock.getJson(anything())).never()
+    verify(httpClientMock.get(anything())).never()
   })
 
-  it('throws when there are no releases (NOT FOUND)', async () => {
-    const mockedResponse = response(404, [])
-    when(httpClientMock.getJson(anyString())).thenResolve(mockedResponse)
+  it.each([
+    ['~0.6', 'v0.6.0'],
+    ['0.9', 'v0.9.2'],
+    ['>=0.2', 'v0.10.0'],
+  ])('resolves the range %s to %s', async (range, want) => {
+    mockRefs(200, REFS_BODY)
 
-    const version = new Version('latest', instance(httpClientMock))
-
-    await expect(version.get()).rejects.toThrow()
+    expect(await new Version(range, instance(httpClientMock)).get()).toEqual(want)
   })
 
-  it('throws when there are no releases (empty list)', async () => {
-    const mockedResponse = response(200, [])
-    when(httpClientMock.getJson(anyString())).thenResolve(mockedResponse)
+  it.each([
+    ['no tag satisfies the range', 200, REFS_BODY, '~100', 'Impossible to find version ~100'],
+    ['the answer lists no refs', 200, '<html></html>', '~0.6', 'Impossible to find version ~0.6'],
+    ['the refs request fails', 500, REFS_BODY, '~0.6', 'Cannot find Gremlins releases.'],
+  ])('throws when %s', async (_name, status, body, range, want) => {
+    mockRefs(status, body)
 
-    const version = new Version('~1', instance(httpClientMock))
-
-    await expect(version.get()).rejects.toThrow()
-  })
-
-  it('authenticates requests when a token is given', () => {
-    const options: http.RequestOptions = { headers: {} }
-
-    for (const h of githubClient('secret').handlers) h.prepareRequest(options)
-
-    expect(options.headers).toEqual({ Authorization: 'Bearer secret' })
-  })
-
-  it('sends anonymous requests when no token is given', () => {
-    expect(githubClient('').handlers).toEqual([])
+    await expect(new Version(range, instance(httpClientMock)).get()).rejects.toThrow(want)
   })
 })

@@ -16,29 +16,18 @@
 
 import * as core from '@actions/core'
 import * as httpm from '@actions/http-client'
-import { BearerCredentialHandler } from '@actions/http-client/lib/auth'
 import * as semver from 'semver'
 
-const RELEASES_URL = `https://api.github.com/repos/go-gremlins/gremlins/releases`
+// github.com, not its API: an enterprise token is not valid there, and the
+// anonymous API limit is too low for runners that share an IP.
+const REPO_URL = 'https://github.com/go-gremlins/gremlins'
+const LATEST_URL = `${REPO_URL}/releases/latest`
+// The request `git ls-remote` makes: https://git-scm.com/docs/http-protocol
+const REFS_URL = `${REPO_URL}.git/info/refs?service=git-upload-pack`
 const USER_AGENT = 'gremlins-action'
 
 interface GitHubRelease {
   tag_name: string
-}
-
-/**
- * Creates a client for the GitHub API. An empty token sends anonymous
- * requests, which are subject to a much lower rate limit.
- */
-export function githubClient(token: string): httpm.HttpClient {
-  const handlers = token ? [new BearerCredentialHandler(token)] : []
-
-  return new httpm.HttpClient(USER_AGENT, handlers)
-}
-
-/** Returns the `rel="next"` URL of a GitHub `Link` header, if any. */
-function nextPageUrl(link: string | undefined): string | undefined {
-  return link?.match(/<([^>]+)>;\s*rel="next"/)?.[1]
 }
 
 export class Version {
@@ -80,13 +69,7 @@ export class Version {
     }
 
     // Gremlins tags carry the v; semver.valid strips it if the user typed it.
-    const url = `${RELEASES_URL}/tags/v${semver.valid(version)}`
-    const res = await this.httpClient.getJson<GitHubRelease>(url)
-    if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
-      throw Error(`Cannot find Gremlins release ${version}`)
-    }
-
-    return res?.result?.tag_name
+    return `v${semver.valid(version)}`
   }
 
   private async resolveVersion(version: string): Promise<string> {
@@ -104,8 +87,8 @@ export class Version {
   }
 
   private async getLatestTag(): Promise<string> {
-    const url = `${RELEASES_URL}/latest`
-    const res = await this.httpClient.getJson<GitHubRelease>(url)
+    // The page answers in JSON because getJson asks for it.
+    const res = await this.httpClient.getJson<GitHubRelease>(LATEST_URL)
     if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
       throw Error('Cannot find Gremlins releases.')
     }
@@ -117,17 +100,15 @@ export class Version {
   }
 
   private async getAllTags(): Promise<string[]> {
-    const tags: string[] = []
-    let url: string | undefined = `${RELEASES_URL}?per_page=100`
-    while (url) {
-      const res = await this.httpClient.getJson<GitHubRelease[]>(url)
-      if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
-        throw Error('Cannot find Gremlins releases.')
-      }
-      tags.push(...res.result.map((value) => value.tag_name))
-      url = nextPageUrl(res.headers.link as string | undefined)
+    const res = await this.httpClient.get(REFS_URL)
+    // Read before checking the status: an unread body can keep the process alive.
+    const refs = await res.readBody()
+    const status = res.message.statusCode ?? 0
+    if (status < 200 || status >= 300) {
+      throw Error('Cannot find Gremlins releases.')
     }
 
-    return tags
+    // Annotated tags are listed again with a ^{} suffix, which this skips.
+    return [...refs.matchAll(/refs\/tags\/([^\s^]+)$/gm)].map(([, tag]) => tag)
   }
 }
