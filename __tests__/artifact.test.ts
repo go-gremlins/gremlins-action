@@ -26,6 +26,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Artifact } from '../src/artifact'
 import { Context } from '../src/context'
+import { verifySignature } from '../src/signature'
 import { Version } from '../src/version'
 
 // Automocking would drop the status code HTTPError carries.
@@ -37,6 +38,7 @@ vi.mock('@actions/tool-cache', async (importOriginal) => ({
   find: vi.fn(),
 }))
 vi.mock('@actions/core')
+vi.mock('../src/signature')
 
 const WANT_TOOL_NAME = 'gremlins'
 const WANT_VERSION = '1.2.3'
@@ -195,6 +197,28 @@ describe('artifact', () => {
 
     await newArtifact().getExePath()
     expect(mockExtractTar).toHaveBeenCalledWith(WANT_ARCHIVE_PATH)
+  })
+
+  it('checks the signature on the exact bytes of checksums.txt', async () => {
+    when(context.platform()).thenReturn('linux')
+    writeChecksums(`${sha256(WANT_ARCHIVE_PATH)}  ${linuxFilename}\r\n`)
+
+    await newArtifact().getExePath()
+
+    expect(verifySignature).toHaveBeenCalledWith(
+      fs.readFileSync(checksumsPath),
+      WANT_VERSION,
+      wantChecksumsUrl
+    )
+  })
+
+  it('fails without extracting when the signature is wrong, even if the checksum matches', async () => {
+    when(context.platform()).thenReturn('linux')
+    vi.mocked(verifySignature).mockRejectedValueOnce(new Error('bad signature'))
+
+    await expect(newArtifact().getExePath()).rejects.toThrow('bad signature')
+    expect(mockExtractTar).not.toHaveBeenCalled()
+    expect(mockCacheDir).not.toHaveBeenCalled()
   })
 
   it('returns cached if windows artifact is cached', async () => {
