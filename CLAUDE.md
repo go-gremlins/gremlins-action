@@ -32,6 +32,7 @@ src/
   context.ts  - inputs, platform and arch mapped to Gremlins' archive names
   version.ts  - release lookup on github.com, no API (latest, exact, semver range)
   artifact.ts - download, extract and tool-cache the binary
+  signature.ts - verify the Sigstore signature of checksums.txt
   gremlins.ts - runs `gremlins unleash`
 __tests__/    - unit tests (vitest, ts-mockito)
 test/         - Go module the integration workflow runs the action on

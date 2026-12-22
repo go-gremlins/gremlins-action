@@ -109,3 +109,26 @@ jobs:
           gremlins --version
           test "$OUTCOME" = failure
           test -n "$EFFICACY"
+  signature: # a failed key fetch only warns, so check the bundle really verifies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'test/go.mod'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # A step can't read another step's log, so run the bundle directly.
+      - name: Check the signature is verified
+        shell: bash # turns on pipefail
+        env:
+          INPUT_VERSION: latest
+          INPUT_CACHE: 'false'
+          INPUT_WORKDIR: test
+          INPUT_ARGS: --dry-run
+        run: |
+          node dist/index.js | tee "$RUNNER_TEMP/action.log"
+          grep -F 'Verified the signature of checksums.txt' "$RUNNER_TEMP/action.log"

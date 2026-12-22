@@ -42,6 +42,12 @@ update it:
 
 The action verifies every Gremlins archive it downloads against the
 release's `checksums.txt` and fails the step if the SHA-256 does not match.
+From Gremlins 0.9.2, it also checks that `checksums.txt` was signed by the
+Gremlins release workflow, and fails the step if the signature is missing or
+wrong. This needs Sigstore's public keys, from `tuf-repo-cdn.sigstore.dev`: if
+the runner can't fetch them, the action logs a warning and relies on the
+checksum alone. Behind a proxy, set `NODE_USE_ENV_PROXY: 1` in the step's `env`
+so that the keys are fetched through `HTTPS_PROXY`.
 
 ## Customization
 
@@ -58,7 +64,8 @@ release's `checksums.txt` and fails the step if the SHA-256 does not match.
 >
 > **²** The action resolves and downloads Gremlins from github.com without a
 > token, on GitHub Enterprise too. Runners need to reach `github.com` and
-> `release-assets.githubusercontent.com`.
+> `release-assets.githubusercontent.com`. Checking signatures also needs
+> `tuf-repo-cdn.sigstore.dev`.
 >
 > **³** Needs Gremlins 0.9.0 or newer. See [Caching the test map](#caching-the-test-map).
 
