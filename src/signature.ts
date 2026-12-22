@@ -65,7 +65,11 @@ export async function verifySignature(
 }
 
 async function downloadBundle(url: string): Promise<Bundle> {
-  return JSON.parse(await readFile(await downloadTool(url), 'utf8')) as Bundle
+  const bundle = JSON.parse(await readFile(await downloadTool(url), 'utf8')) as Bundle
+  // sigstore checks an attestation without looking at the file, so the release's
+  // own provenance, signed by the same workflow, would pass for any checksums.txt.
+  if (!bundle.messageSignature) throw new Error('the bundle is not a file signature')
+  return bundle
 }
 
 // Falls back only here: a runner that can't reach Sigstore isn't a sign of a

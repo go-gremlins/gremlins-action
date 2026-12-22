@@ -58241,7 +58241,9 @@ async function verifySignature(checksums, release, checksumsUrl) {
 	info("Verified the signature of checksums.txt");
 }
 async function downloadBundle(url) {
-	return JSON.parse(await readFile(await downloadTool(url), "utf8"));
+	const bundle = JSON.parse(await readFile(await downloadTool(url), "utf8"));
+	if (!bundle.messageSignature) throw new Error("the bundle is not a file signature");
+	return bundle;
 }
 async function releaseVerifier(release) {
 	try {

@@ -31,6 +31,7 @@ vi.mock('sigstore', () => ({ createVerifier: vi.fn() }))
 
 const CHECKSUMS_URL = 'https://example.test/v0.10.0/checksums.txt'
 const CHECKSUMS = Buffer.from('abc  file\n')
+const BUNDLE = { messageSignature: { signature: 'c2ln' } }
 
 describe('verifySignature', () => {
   const verify = vi.fn()
@@ -42,7 +43,7 @@ describe('verifySignature', () => {
   beforeEach(() => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gremlins-sig-'))
     bundlePath = path.join(dir, 'bundle.json')
-    fs.writeFileSync(bundlePath, '{"bundle":true}')
+    fs.writeFileSync(bundlePath, JSON.stringify(BUNDLE))
     verify.mockReset()
     vi.mocked(downloadTool).mockResolvedValue(bundlePath)
     vi.mocked(createVerifier).mockResolvedValue({ verify })
@@ -64,7 +65,7 @@ describe('verifySignature', () => {
         '^https://github\\.com/go-gremlins/gremlins/\\.github/workflows/release\\.yml@refs/tags/v0\\.10\\.0$',
       tufCachePath: path.join('/runner/temp', 'gremlins-sigstore'),
     })
-    expect(verify).toHaveBeenCalledWith({ bundle: true }, CHECKSUMS)
+    expect(verify).toHaveBeenCalledWith(BUNDLE, CHECKSUMS)
     expect(core.info).toHaveBeenCalledWith('Verified the signature of checksums.txt')
     expect(core.warning).not.toHaveBeenCalled()
   })
@@ -118,6 +119,16 @@ describe('verifySignature', () => {
       'Cannot verify the signature of checksums.txt: signature verification failed'
     )
     expect(core.warning).not.toHaveBeenCalled()
+  })
+
+  // The release's own provenance is one: same signer, but not over checksums.txt.
+  it('fails when the bundle is an attestation, which sigstore verifies without the file', async () => {
+    fs.writeFileSync(bundlePath, '{"dsseEnvelope":{"payload":"e30="}}')
+
+    await expect(check()).rejects.toThrow(
+      'Cannot verify the signature of checksums.txt: the bundle is not a file signature'
+    )
+    expect(core.info).not.toHaveBeenCalled()
   })
 
   it('warns and carries on when the keys cannot be fetched', async () => {
