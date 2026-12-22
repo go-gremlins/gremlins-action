@@ -16,6 +16,7 @@
 
 import * as core from '@actions/core'
 import * as httpm from '@actions/http-client'
+import { TypedResponse } from '@actions/http-client/lib/interfaces'
 import * as semver from 'semver'
 
 // github.com, not its API: an enterprise token is not valid there, and the
@@ -87,8 +88,7 @@ export class Version {
   }
 
   private async getLatestTag(): Promise<string> {
-    // The page answers in JSON because getJson asks for it.
-    const res = await this.httpClient.getJson<GitHubRelease>(LATEST_URL)
+    const res = await this.getLatestRelease()
     if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) {
       throw Error('Cannot find Gremlins releases.')
     }
@@ -97,6 +97,19 @@ export class Version {
     }
 
     return res.result.tag_name
+  }
+
+  private async getLatestRelease(): Promise<TypedResponse<GitHubRelease>> {
+    try {
+      // The page answers in JSON because getJson asks for it.
+      return await this.httpClient.getJson<GitHubRelease>(LATEST_URL)
+    } catch (error) {
+      // Its message is the body of the answer, which can be a whole HTML page.
+      if (error instanceof httpm.HttpClientError) {
+        throw new Error('Cannot find Gremlins releases.', { cause: error })
+      }
+      throw error
+    }
   }
 
   private async getAllTags(): Promise<string[]> {

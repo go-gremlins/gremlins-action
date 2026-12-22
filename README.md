@@ -57,7 +57,8 @@ release's `checksums.txt` and fails the step if the SHA-256 does not match.
 > range like `~0.2`, which resolves to the newest matching release (e.g. `v0.2.2`).
 >
 > **²** The action resolves and downloads Gremlins from github.com without a
-> token, on GitHub Enterprise too. Runners need to reach github.com.
+> token, on GitHub Enterprise too. Runners need to reach `github.com` and
+> `release-assets.githubusercontent.com`.
 >
 > **³** Needs Gremlins 0.9.0 or newer. See [Caching the test map](#caching-the-test-map).
 

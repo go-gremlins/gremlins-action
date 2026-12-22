@@ -103,6 +103,22 @@ describe('version', () => {
     )
   })
 
+  it('does not show the error page latest answers with', async () => {
+    const error = new httpm.HttpClientError('<html>Blocked by proxy</html>', 403)
+    when(httpClientMock.getJson(`${RELEASES}/latest`)).thenReject(error)
+
+    await expect(new Version('latest', instance(httpClientMock)).get()).rejects.toThrow(
+      'Cannot find Gremlins releases.'
+    )
+  })
+
+  it('passes network errors through when looking up latest', async () => {
+    const error = new Error('getaddrinfo ENOTFOUND github.com')
+    when(httpClientMock.getJson(`${RELEASES}/latest`)).thenReject(error)
+
+    await expect(new Version('latest', instance(httpClientMock)).get()).rejects.toBe(error)
+  })
+
   it.each(['v2.3.4', '2.3.4'])('uses the exact version %s without a request', async (want) => {
     const version = new Version(want, instance(httpClientMock))
 

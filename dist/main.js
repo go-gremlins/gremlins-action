@@ -60767,10 +60767,18 @@ var Version = class {
 		return v;
 	}
 	async getLatestTag() {
-		const res = await this.httpClient.getJson(LATEST_URL);
+		const res = await this.getLatestRelease();
 		if (!res?.result || res?.statusCode < 200 || res?.statusCode >= 300) throw Error("Cannot find Gremlins releases.");
 		if (!import_semver.valid(res.result.tag_name)) throw Error("Impossible to find latest release.");
 		return res.result.tag_name;
+	}
+	async getLatestRelease() {
+		try {
+			return await this.httpClient.getJson(LATEST_URL);
+		} catch (error) {
+			if (error instanceof HttpClientError) throw new Error("Cannot find Gremlins releases.", { cause: error });
+			throw error;
+		}
 	}
 	async getAllTags() {
 		const res = await this.httpClient.get(REFS_URL);
