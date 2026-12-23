@@ -186,8 +186,9 @@ mutant's test run with `--test-memory-limit` (Gremlins 0.8.0 or later):
 
 Gremlins ends a test run that goes over the limit and reports its mutant as
 `ERRORED`, then goes on with the rest. Choose a limit that, multiplied by the
-number of workers, fits in the runner's memory. To fail the step on such
-mutants, add `--fail-on errored` (see [Failing the build](#failing-the-build)).
+number of workers, fits in the runner's memory. Such a mutant fails the step
+from Gremlins v0.11.0 on; before that, only with `--fail-on errored` (see
+[Failing the build](#failing-the-build)).
 See [`--test-memory-limit`](https://gremlins.dev/latest/usage/commands/unleash/#test-memory-limit)
 for how Gremlins measures memory.
 
@@ -207,15 +208,21 @@ Gremlins exits with an error when test efficacy or mutant coverage (in
 percent) is below the given value. Before Gremlins 0.10.0,
 `--threshold-mutant-coverage` is called `--threshold-mcover`.
 
-Timed out and errored mutants count toward neither, so a run can pass
-with mutants the tests never judged. To fail on them too, use `--fail-on`
-(Gremlins v0.8.0 or later):
+Timed out, errored and flaky mutants have no verdict and count toward neither.
+From Gremlins v0.11.0 on, errored and flaky mutants fail the step
+by default, and timed out ones don't. To fail on those too, use `--fail-on`.
+Your list replaces the default one, so name every status that should fail the
+step:
 
 ```yaml
     - uses: go-gremlins/gremlins-action@v2
       with:
-        args: --fail-on timed-out,errored
+        args: --fail-on timed-out,errored,flaky
 ```
+
+To let none of them fail the step, pass `--fail-on=`. Before v0.11.0 none
+of them does unless `--fail-on` names it. The flag needs v0.8.0 or later, and
+`flaky` v0.9.0 or later.
 
 The [exit code reference](https://gremlins.dev/latest/usage/commands/unleash/#exit-codes)
 says what each code means.
