@@ -90,6 +90,7 @@ file in the run.
 | `mutants-run-timed-out` | Run timed out mutants                          | 0.9.0    |
 | `mutants-errored`       | Errored mutants                                | 0.9.0    |
 | `mutants-flaky`         | Flaky mutants                                  | 0.9.0    |
+| `mutants-equivalent`    | Equivalent mutants (`--detect-equivalent`)     | 0.11.0   |
 | `mutants-skipped`       | Skipped mutants                                | 0.9.0    |
 | `mutants-runnable`      | Runnable mutants (dry run)                     | 0.9.0    |
 | `report`                | Absolute path of the `--output` JSON report    | 0.8.0    |
